@@ -30,16 +30,17 @@ const createPlaceholder = (title, bgColor = "%231e293b", textColor = "%23ffd700"
 
 const MEDIA_BASE_URL = "https://pub-d9f6793d350d4526a93d553dd1b42e62.r2.dev";
 
+// [CHANGE 1] Seasonal categories moved to the top row
 const ORDERED_CATEGORIES = [
+  "Merry Christmas",
+  "Happy New Year",
+  "Happy Chinese New Year",
   "Happy Birthday",
   "Happy Valentine's Day",
   "Happy Easter",
   "Happy Mother's Day",
   "Happy Father's Day",
-  "Happy Mid-Autumn Festival",
-  "Merry Christmas",
-  "Happy New Year",
-  "Happy Chinese New Year"
+  "Happy Mid-Autumn Festival"
 ];
 
 const FONT_OPTIONS = [
@@ -644,16 +645,17 @@ export default function Home() {
   const [lang, setLang] = useState("en");
   const t = TRANSLATIONS[lang];
 
-  const [selectedCategory, setSelectedCategory] = useState("Happy Birthday");
+  // [CHANGE 2] Default landing state set to Merry Christmas (V2 PiP)
+  const [selectedCategory, setSelectedCategory] = useState("Merry Christmas");
   const [selectedRelationship, setSelectedRelationship] = useState("couples");
   // --- V2 STATE HOOK ---
-  const [isV2Mode, setIsV2Mode] = useState(false); 
-  const [selectedPreset, setSelectedPreset] = useState(FESTIVE_DATA["Happy Birthday"].relationshipPresets.couples[0]);
+  const [isV2Mode, setIsV2Mode] = useState(true); 
+  const [selectedPreset, setSelectedPreset] = useState(FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0]);
   const [selectedStyle, setSelectedStyle] = useState("Photo");
   
   const [toName, setToName] = useState("Dearest [Recipient Name]");
   const [fromName, setFromName] = useState("With Love [Sender Name]");
-  const [customText, setCustomText] = useState(FESTIVE_DATA["Happy Birthday"].ideas[0].en);
+  const [customText, setCustomText] = useState(FESTIVE_DATA["Merry Christmas"].ideas[0].en);
 
   const [selectedFont, setSelectedFont] = useState(FONT_OPTIONS[0]);
   const [fontSize, setFontSize] = useState("text-xs sm:text-sm");
@@ -677,18 +679,20 @@ export default function Home() {
   const [preparedShareData, setPreparedShareData] = useState(null);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
 
+  // [CHANGE 3] Initial staged card set to Merry Christmas V2 PiP
   const initialStaged = {
     id: 1,
-    category: "Happy Birthday",
+    category: "Merry Christmas",
     style: "Photo",
     to: toName,
     from: fromName,
     text: customText,
     fontCss: FONT_OPTIONS[0].cssVar,
-    url: FESTIVE_DATA["Happy Birthday"].relationshipPresets.couples[0].url,
-    fallback: FESTIVE_DATA["Happy Birthday"].relationshipPresets.couples[0].fallback,
+    url: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].url,
+    fallback: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].fallback,
     media: null,
-    pipConfig: null // New property for V2
+    pipConfig: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].pipConfig,
+    isV2: true
   };
 
   const [activeCard, setActiveCard] = useState(initialStaged);
@@ -770,22 +774,29 @@ export default function Home() {
     }
   };
 
+  // [CHANGE 4] Keep Merry Christmas in V2 PiP mode & sync greeting text on category switch
   const handleCategoryChange = (cat) => {
     setSelectedCategory(cat);
     if (attachedMedia?.url && attachedMedia.url.startsWith("blob:")) {
       URL.revokeObjectURL(attachedMedia.url);
     }
     setAttachedMedia(null);
-    setIsV2Mode(false);
 
-    let defaultPreset;
-    if (cat === "Happy Birthday") {
-      defaultPreset = FESTIVE_DATA["Happy Birthday"].relationshipPresets[selectedRelationship][0];
+    if (cat === "Merry Christmas") {
+      setIsV2Mode(true);
+      setSelectedPreset(FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0]);
     } else {
-      defaultPreset = FESTIVE_DATA[cat].presets[0];
+      setIsV2Mode(false);
+      if (cat === "Happy Birthday") {
+        setSelectedPreset(FESTIVE_DATA["Happy Birthday"].relationshipPresets[selectedRelationship][0]);
+      } else {
+        setSelectedPreset(FESTIVE_DATA[cat].presets[0]);
+      }
     }
-    
-    setSelectedPreset(defaultPreset);
+
+    if (FESTIVE_DATA[cat]?.ideas?.[0]?.[lang]) {
+      setCustomText(FESTIVE_DATA[cat].ideas[0][lang]);
+    }
   };
 
   const handleRelationshipChange = (rel) => {
