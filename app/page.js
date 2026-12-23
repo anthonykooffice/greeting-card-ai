@@ -1208,10 +1208,10 @@ export default function Home() {
 
   // REUSABLE UPLOAD BLOCK JSX
   const UploadMediaBtn = (
-    <div className={`bg-slate-950 border p-3.5 rounded-xl text-sm font-semibold flex items-center justify-between ${isV2Mode ? "border-fuchsia-500/50 shadow-[0_0_15px_rgba(217,70,239,0.2)]" : "border-slate-700 hover:border-slate-600 text-slate-300"}`}>
-      <label className="flex items-center space-x-3 truncate cursor-pointer flex-1">
-        <Upload className={`h-5 w-5 shrink-0 ${isV2Mode ? "text-fuchsia-400" : "text-indigo-400"}`} />
-        <span className={`truncate ${isV2Mode ? "text-fuchsia-100" : ""}`}>
+    <div className={`min-w-0 w-full bg-slate-950 border p-3 sm:p-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-between ${isV2Mode ? "border-fuchsia-500/50 shadow-[0_0_15px_rgba(217,70,239,0.2)]" : "border-slate-700 hover:border-slate-600 text-slate-300"}`}>
+      <label className="min-w-0 flex items-center space-x-2 sm:space-x-3 cursor-pointer flex-1">
+        <Upload className={`h-4 w-4 sm:h-5 sm:w-5 shrink-0 ${isV2Mode ? "text-fuchsia-400" : "text-indigo-400"}`} />
+        <span className={`min-w-0 truncate ${isV2Mode ? "text-fuchsia-100" : ""}`}>
             {attachedMedia ? `Attached: ${attachedMedia.name}` : (isV2Mode ? "UPLOAD YOUR PHOTO/VIDEO FOR PiP MAGIC!" : "Upload Optional Reference Image / MP4 (Max 15MB)")}
         </span>
         <input type="file" accept="image/*,video/mp4" onChange={handleMediaUpload} className="hidden" />
@@ -1220,7 +1220,7 @@ export default function Home() {
         <button
           onClick={handleRemoveMedia}
           title="Remove custom media"
-          className="ml-2 p-1 bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/40 rounded-lg transition"
+          className="ml-2 p-1 shrink-0 bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/40 rounded-lg transition"
         >
           <X className="h-4 w-4" />
         </button>
@@ -1229,14 +1229,14 @@ export default function Home() {
   );
 
   const DisclaimerText = (
-    <div className="p-3.5 bg-slate-950 border border-slate-800/80 rounded-xl text-xs text-slate-400 flex items-start space-x-2.5">
+    <div className="min-w-0 w-full p-3 sm:p-3.5 bg-slate-950 border border-slate-800/80 rounded-xl text-xs text-slate-400 flex items-start space-x-2.5">
       <ShieldCheck className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
-      <span>{t.disclaimer}</span>
+      <span className="min-w-0 break-words leading-relaxed">{t.disclaimer}</span>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-24 md:pb-16 text-lg">
+    <div className="min-h-screen w-full overflow-x-clip bg-slate-950 text-slate-100 font-sans pb-24 md:pb-16 text-lg">
       <style jsx global>{`
         @keyframes aiMotionLoop {
           0% { transform: scale(1) translate(0px, 0px); filter: brightness(105%) contrast(110%); }
@@ -1423,21 +1423,21 @@ export default function Home() {
       )}
 
       {/* APP HEADER */}
-      <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <Sparkles className="h-7 w-7 text-amber-400" />
-            <span className="font-extrabold text-xl md:text-3xl tracking-tight text-white">{t.title}</span>
+      <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 w-full">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0">
+            <Sparkles className="h-5 w-5 sm:h-7 sm:w-7 text-amber-400 shrink-0" />
+            <span className="font-extrabold text-sm sm:text-xl md:text-3xl tracking-tight text-white truncate">{t.title}</span>
           </div>
 
-          <div className="flex items-center space-x-3 md:space-x-5">
+          <div className="flex items-center space-x-1.5 sm:space-x-3 md:space-x-5 shrink-0">
             <button
               onClick={() => setPolicyModalOpen(true)}
-              className="bg-slate-800 border border-slate-700 hover:border-indigo-500 hover:bg-slate-800/80 px-4 py-2 rounded-full text-base font-bold flex items-center space-x-2 transition cursor-pointer"
+              className="bg-slate-800 border border-slate-700 hover:border-indigo-500 hover:bg-slate-800/80 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-base font-bold flex items-center space-x-1 sm:space-x-2 transition cursor-pointer shrink-0"
               title={lang === "zh" ? "檢視安全與試用條款" : "View Free Trial & Security Policy"}
             >
               <span className="text-slate-300 hidden sm:inline">{t.creditsLeft}:</span>
-              <span className={`px-3 py-1 rounded-full text-base font-mono font-bold ${credits > 0 ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/20 text-rose-400 border border-rose-500/30"}`}>
+              <span className={`px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs sm:text-base font-mono font-bold ${credits > 0 ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/20 text-rose-400 border border-rose-500/30"}`}>
                 {credits} / 5
               </span>
             </button>
@@ -1448,28 +1448,28 @@ export default function Home() {
                 setLang(newLang);
                 setCustomText(FESTIVE_DATA[selectedCategory].ideas[0][newLang]);
               }}
-              className="flex items-center space-x-2 bg-indigo-900/50 border border-indigo-700/60 hover:bg-indigo-800/80 px-4 py-2 rounded-xl text-base font-bold text-indigo-200 transition"
+              className="flex items-center space-x-1 sm:space-x-2 bg-indigo-900/50 border border-indigo-700/60 hover:bg-indigo-800/80 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-base font-bold text-indigo-200 transition shrink-0"
             >
-              <Globe className="h-5 w-5" />
+              <Globe className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
               <span>{lang === "en" ? "繁體中文" : "English"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 md:pt-8 space-y-8 md:space-y-10">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 pt-5 md:pt-8 space-y-6 md:space-y-10 w-full">
         {/* HERO SHOWCASE REEL */}
-        <section className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 grid lg:grid-cols-12 gap-8 items-center shadow-2xl">
-          <div className="lg:col-span-5 space-y-4">
+        <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center shadow-2xl w-full">
+          <div className="lg:col-span-5 min-w-0 space-y-3 sm:space-y-4">
             <div className="flex items-center space-x-2">
-              <Smartphone className="h-5 w-5 text-indigo-400" />
-              <span className="text-sm font-bold text-indigo-400 uppercase tracking-wider">Mobile-Optimized Experience</span>
+              <Smartphone className="h-5 w-5 text-indigo-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-indigo-400 uppercase tracking-wider">Mobile-Optimized Experience</span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+            <h1 className="text-2xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
               {t.heroTitle}
             </h1>
             
-            <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
+            <p className="text-slate-300 text-sm sm:text-lg leading-relaxed break-words">
               {t.heroDescPart1}
               <button 
                 onClick={() => setPolicyModalOpen(true)}
@@ -1481,31 +1481,31 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="lg:col-span-7 bg-black rounded-2xl border border-slate-800 overflow-hidden relative aspect-video flex items-center justify-center shadow-2xl">
+          <div className="lg:col-span-7 min-w-0 w-full bg-black rounded-2xl border border-slate-800 overflow-hidden relative aspect-video shadow-2xl">
             <iframe
               src="https://www.youtube.com/embed/rdF2RL8JHDc?controls=1&rel=0&modestbranding=1&showinfo=0&iv_load_policy=3"
               title="GreetingAI Studio Official Introductory Video"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
               allowFullScreen 
-              className="w-full h-full border-0"
+              className="absolute inset-0 w-full h-full border-0"
             />
           </div>
         </section>
 
         {/* WORKSPACE GRID */}
-        <section className="grid lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-7">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 w-full">
+          <div className="lg:col-span-5 min-w-0 w-full bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-8 space-y-6 sm:space-y-7">
             
             {/* 1. EVENT SELECTION */}
-            <div>
-              <label className="block text-base font-extrabold uppercase tracking-wider text-slate-200 mb-4">{t.categoryTitle}</label>
+            <div className="min-w-0 w-full">
+              <label className="block text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-200 mb-3 sm:mb-4 break-words">{t.categoryTitle}</label>
               
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 mb-5 min-w-0">
                 {ORDERED_CATEGORIES.map((cat) => (
                   <button
                     key={cat}
                     onClick={() => handleCategoryChange(cat)}
-                    className={`p-3.5 text-sm font-bold rounded-xl border text-left transition ${
+                    className={`min-w-0 p-2.5 sm:p-3.5 text-xs sm:text-sm leading-snug break-words font-bold rounded-xl border text-left transition ${
                       selectedCategory === cat ? "border-indigo-500 bg-indigo-500/20 text-white shadow-lg ring-2 ring-indigo-500/40" : "border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800"
                     }`}
                   >
@@ -1517,21 +1517,21 @@ export default function Home() {
               {(selectedCategory === "Happy Birthday" || selectedCategory === "Merry Christmas") && (
                 <>
                     {/* V2 PIP MAGIC SECTOR INJECTION */}
-                    <div className="mb-5 bg-gradient-to-r from-fuchsia-950 to-indigo-950 p-4 rounded-xl border border-fuchsia-500/30">
-                        <label className="block text-sm font-bold text-fuchsia-300 mb-3 flex items-center space-x-2">
-                            <Sparkles className="h-4 w-4" />
-                            <span>V2 PiP Magic (Picture-in-Picture) / 全新 V2 畫中畫技術</span>
+                    <div className="mb-5 bg-gradient-to-r from-fuchsia-950 to-indigo-950 p-3 sm:p-4 rounded-xl border border-fuchsia-500/30 min-w-0 w-full overflow-hidden">
+                        <label className="text-xs sm:text-sm font-bold text-fuchsia-300 mb-3 flex items-center space-x-2 min-w-0">
+                            <Sparkles className="h-4 w-4 shrink-0" />
+                            <span className="min-w-0 leading-snug break-words">V2 PiP Magic (Picture-in-Picture) / 全新 V2 畫中畫技術</span>
                         </label>
                         
                         {selectedCategory === "Happy Birthday" && (
-                            <div className="grid grid-cols-5 gap-3 mb-4">
+                            <div className="grid grid-cols-5 gap-1.5 sm:gap-3 mb-4 min-w-0 p-0.5">
                                 {FESTIVE_DATA["Happy Birthday"].v2PipTemplates.map((preset) => (
                                 <button
                                     key={preset.id}
                                     onClick={() => handlePresetSelect(preset, true)}
                                     title={lang === "zh" ? preset.zhTitle : preset.title}
-                                    className={`aspect-[9/16] rounded-xl overflow-hidden border-2 transition relative ${
-                                    selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-4 ring-fuchsia-400/30 scale-105" : "border-slate-800 opacity-80 hover:opacity-100"
+                                    className={`min-w-0 w-full aspect-[9/16] rounded-lg sm:rounded-xl overflow-hidden border-2 transition relative ${
+                                    selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-2 sm:ring-4 ring-fuchsia-400/30 scale-[1.03]" : "border-slate-800 opacity-80 hover:opacity-100"
                                     }`}
                                 >
                                     <video 
@@ -1549,15 +1549,15 @@ export default function Home() {
                         )}
                         
                         {selectedCategory === "Merry Christmas" && (
-                            <div className="space-y-4 mb-4">
-                                <div className="grid grid-cols-5 gap-3">
+                            <div className="space-y-2.5 sm:space-y-4 mb-4 min-w-0">
+                                <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0 p-0.5">
                                     {v2PipTemplates.slice(0, 5).map((preset) => (
                                     <button
                                         key={preset.id}
                                         onClick={() => handlePresetSelect(preset, true)}
                                         title={lang === "zh" ? preset.zhTitle : preset.title}
-                                        className={`aspect-[9/16] rounded-xl overflow-hidden border-2 transition relative ${
-                                        selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-4 ring-fuchsia-400/30 scale-105" : "border-slate-800 opacity-80 hover:opacity-100"
+                                        className={`min-w-0 w-full aspect-[9/16] rounded-lg sm:rounded-xl overflow-hidden border-2 transition relative ${
+                                        selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-2 sm:ring-4 ring-fuchsia-400/30 scale-[1.03]" : "border-slate-800 opacity-80 hover:opacity-100"
                                         }`}
                                     >
                                         <video 
@@ -1572,14 +1572,14 @@ export default function Home() {
                                     </button>
                                     ))}
                                 </div>
-                                <div className="grid grid-cols-5 gap-3">
+                                <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0 p-0.5">
                                     {v2PipTemplates.slice(5, 10).map((preset) => (
                                     <button
                                         key={preset.id}
                                         onClick={() => handlePresetSelect(preset, true)}
                                         title={lang === "zh" ? preset.zhTitle : preset.title}
-                                        className={`aspect-[9/16] rounded-xl overflow-hidden border-2 transition relative ${
-                                        selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-4 ring-fuchsia-400/30 scale-105" : "border-slate-800 opacity-80 hover:opacity-100"
+                                        className={`min-w-0 w-full aspect-[9/16] rounded-lg sm:rounded-xl overflow-hidden border-2 transition relative ${
+                                        selectedPreset.id === preset.id && isV2Mode ? "border-fuchsia-400 ring-2 sm:ring-4 ring-fuchsia-400/30 scale-[1.03]" : "border-slate-800 opacity-80 hover:opacity-100"
                                         }`}
                                     >
                                         <video 
@@ -1598,14 +1598,14 @@ export default function Home() {
                         )}
 
                         {/* UPLOAD BUTTON (MOVED EXACTLY TO ARROW LOCATION) */}
-                        <div className="space-y-3 pt-2 border-t border-fuchsia-500/30">
+                        <div className="min-w-0 w-full space-y-3 pt-2 border-t border-fuchsia-500/30">
                            {UploadMediaBtn}
                            {DisclaimerText}
                         </div>
                     </div>
                     
                     {selectedCategory === "Happy Birthday" && (
-                    <div className="mb-5 bg-slate-950 p-4 rounded-xl border border-slate-800">
+                    <div className="mb-5 bg-slate-950 p-3 sm:p-4 rounded-xl border border-slate-800 min-w-0 w-full">
                     <label className="block text-sm font-bold text-amber-300 mb-3">
                         V1 Classics: Relationship Sector / 經典 V1：人際關係選擇
                     </label>
@@ -1639,13 +1639,13 @@ export default function Home() {
                 {lang === "zh" ? "選擇 V1 預設設計：" : "Select V1 Event Presets:"}
               </label>
 
-              <div className="grid grid-cols-5 gap-3">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0 p-0.5">
                 {currentPresets?.map((preset) => (
                   <button
                     key={preset.id}
                     onClick={() => handlePresetSelect(preset, false)}
-                    className={`aspect-square rounded-xl overflow-hidden border-2 transition relative ${
-                      selectedPreset.id === preset.id && !isV2Mode && !attachedMedia ? "border-amber-400 ring-4 ring-amber-400/30 scale-105" : "border-slate-800 opacity-80 hover:opacity-100"
+                    className={`min-w-0 w-full aspect-square rounded-lg sm:rounded-xl overflow-hidden border-2 transition relative ${
+                      selectedPreset.id === preset.id && !isV2Mode && !attachedMedia ? "border-amber-400 ring-2 sm:ring-4 ring-amber-400/30 scale-[1.03]" : "border-slate-800 opacity-80 hover:opacity-100"
                     }`}
                   >
                     <video 
@@ -1663,7 +1663,7 @@ export default function Home() {
 
               {/* UPLOAD BUTTON FALLBACK FOR NON-BIRTHDAY/CHRISTMAS CATEGORIES */}
               {selectedCategory !== "Happy Birthday" && selectedCategory !== "Merry Christmas" && (
-                <div className="mt-5 space-y-3">
+                <div className="mt-5 min-w-0 w-full space-y-3">
                   {UploadMediaBtn}
                   {DisclaimerText}
                 </div>
@@ -1672,29 +1672,29 @@ export default function Home() {
 
             {/* 2. STYLE SELECTION & AI ENHANCEMENTS */}
             {!isV2Mode && (
-                <div>
-                <div className="flex justify-between items-center mb-3">
-                    <label className="block text-base font-extrabold uppercase tracking-wider text-slate-200">{t.styleTitle}</label>
+                <div className="min-w-0">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <label className="block text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-200 break-words">{t.styleTitle}</label>
                     {styleNotification && (
                     <span className="text-xs text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full animate-pulse">
                         {styleNotification}
                     </span>
                     )}
                 </div>
-                <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4 min-w-0">
                     {t.styles.map((styleObj) => (
                     <button
                         key={styleObj.key}
                         onClick={() => handleStyleSelect(styleObj.key)}
-                        className={`p-3.5 text-sm font-bold rounded-xl border text-left transition flex items-center justify-between ${
+                        className={`min-w-0 p-2.5 sm:p-3.5 text-xs sm:text-sm leading-snug font-bold rounded-xl border text-left transition flex items-center justify-between gap-1 ${
                         selectedStyle === styleObj.key ? "border-indigo-500 bg-indigo-500/20 text-white shadow ring-2 ring-indigo-500/40" : "border-slate-800 bg-slate-950 text-slate-400 hover:bg-slate-800"
                         }`}
                     >
-                        <span className="flex items-center space-x-1.5">
+                        <span className="flex items-center space-x-1.5 min-w-0">
                         {styleObj.key === "Motion5s" && <Film className="h-4 w-4 text-amber-400 shrink-0" />}
-                        <span>{styleObj.label}</span>
+                        <span className="min-w-0 break-words">{styleObj.label}</span>
                         </span>
-                        {selectedStyle === styleObj.key && <Check className="h-5 w-5 text-amber-400" />}
+                        {selectedStyle === styleObj.key && <Check className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400 shrink-0" />}
                     </button>
                     ))}
                 </div>
@@ -1703,7 +1703,7 @@ export default function Home() {
 
             <button
             onClick={handleStageToCanvas}
-            className="w-full py-3.5 border border-indigo-500/60 bg-indigo-950/60 hover:bg-indigo-900/80 text-amber-300 rounded-xl font-bold text-base flex items-center justify-center space-x-2 transition shadow-md"
+            className="w-full py-3.5 px-3 border border-indigo-500/60 bg-indigo-950/60 hover:bg-indigo-900/80 text-amber-300 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center space-x-2 transition shadow-md"
             >
             <Layers className="h-5 w-5 text-amber-400" />
             <span>{t.stageBtn}</span>
@@ -1711,49 +1711,49 @@ export default function Home() {
 
 
             {/* 3. MULTI-FIELD PERSONALIZATION INPUTS & TYPOGRAPHY STUDIO */}
-            <div className="space-y-5">
-              <div className="flex justify-between items-center">
-                <label className="block text-base font-extrabold uppercase tracking-wider text-slate-200">{t.msgTitle}</label>
+            <div className="space-y-5 min-w-0">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <label className="block text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-200 break-words">{t.msgTitle}</label>
                 <button
                   onClick={handleSurprisePrompt}
-                  className="text-xs font-bold text-indigo-300 hover:text-indigo-200 bg-indigo-950 border border-indigo-800 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
+                  className="text-xs font-bold text-indigo-300 hover:text-indigo-200 bg-indigo-950 border border-indigo-800 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition shrink-0"
                 >
-                  <Wand2 className="h-4 w-4 text-amber-400" />
+                  <Wand2 className="h-4 w-4 text-amber-400 shrink-0" />
                   <span>{t.surpriseBtn}</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 min-w-0">
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-300 mb-1.5">{t.toLabel}</label>
                   <input
                     type="text"
                     value={toName}
                     onChange={(e) => setToName(e.target.value)}
                     placeholder={t.toPlaceholder}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-base font-semibold text-amber-200 focus:outline-none focus:border-indigo-500"
+                    className="min-w-0 w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 sm:p-3 text-sm sm:text-base font-semibold text-amber-200 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-300 mb-1.5">{t.fromLabel}</label>
                   <input
                     type="text"
                     value={fromName}
                     onChange={(e) => setFromName(e.target.value)}
                     placeholder={t.fromPlaceholder}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-base font-semibold text-amber-200 focus:outline-none focus:border-indigo-500"
+                    className="min-w-0 w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 sm:p-3 text-sm sm:text-base font-semibold text-amber-200 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0 w-full overflow-hidden">
                 <span className="block text-sm font-bold text-indigo-300 mb-2">{t.ideasTitle}</span>
-                <div className="space-y-2 max-h-40 overflow-y-auto pr-1 scrollbar-thin">
+                <div className="space-y-2 max-h-40 overflow-y-auto pr-1 scrollbar-thin min-w-0">
                   {FESTIVE_DATA[selectedCategory].ideas.map((ideaObj, idx) => (
                     <button
                       key={idx}
                       onClick={() => setCustomText(ideaObj[lang])}
-                      className={`w-full text-left p-3 rounded-xl text-sm border transition truncate ${
+                      className={`min-w-0 w-full text-left p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm border transition truncate ${
                         customText === ideaObj[lang] ? "border-amber-400 bg-amber-500/10 text-white font-bold" : "bg-slate-950 border-slate-800 hover:border-indigo-500/50 text-slate-300"
                       }`}
                     >
@@ -1768,17 +1768,17 @@ export default function Home() {
                 value={customText}
                 onChange={(e) => setCustomText(e.target.value)}
                 placeholder={t.msgPlaceholder}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                className="min-w-0 w-full bg-slate-950 border border-slate-700 rounded-xl p-3 sm:p-3.5 text-sm sm:text-base font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
               />
 
               {/* TYPOGRAPHY STUDIO */}
-              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-3">
-                <span className="block text-xs font-bold text-amber-300 flex items-center space-x-1.5">
-                  <Type className="h-4 w-4" />
-                  <span>Typography Studio / 精選 5 大藝術字體</span>
+              <div className="bg-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-800 space-y-3 min-w-0 overflow-hidden">
+                <span className="text-xs font-bold text-amber-300 flex items-center space-x-1.5 min-w-0">
+                  <Type className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 break-words">Typography Studio / 精選 5 大藝術字體</span>
                 </span>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
+                  <div className="min-w-0">
                     <label className="block text-[10px] text-slate-400 mb-1">Font / 藝術字體</label>
                     <select
                       value={selectedFont.id}
@@ -1786,31 +1786,31 @@ export default function Home() {
                         const fontObj = FONT_OPTIONS.find(f => f.id === e.target.value);
                         if (fontObj) setSelectedFont(fontObj);
                       }}
-                      className="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
+                      className="min-w-0 w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
                     >
                       {FONT_OPTIONS.map((f) => (
                         <option key={f.id} value={f.id}>{f.label}</option>
                       ))}
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[10px] text-slate-400 mb-1">Size / 大小</label>
                     <select
                       value={fontSize}
                       onChange={(e) => setFontSize(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
+                      className="min-w-0 w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
                     >
                       <option value="text-xs sm:text-sm">Small (精細)</option>
                       <option value="text-sm sm:text-base">Medium (標準)</option>
                       <option value="text-base sm:text-lg">Large (清晰)</option>
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[10px] text-slate-400 mb-1">Color / 顏色</label>
                     <select
                       value={textColor}
                       onChange={(e) => setTextColor(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
+                      className="min-w-0 w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-lg p-2 focus:border-amber-400"
                     >
                       <option value="#ffd700">Classic Gold (尊爵金)</option>
                       <option value="#ffffff">Pure White (純白)</option>
@@ -1827,7 +1827,7 @@ export default function Home() {
               <button
                 onClick={handleGenerateCard}
                 disabled={isGenerating || credits <= 0}
-                className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center space-x-2 transition ${
+                className={`w-full py-4 px-3 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center space-x-2 transition ${
                   credits > 0 
                   ? isV2Mode 
                     ? "bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white shadow-[0_0_20px_rgba(217,70,239,0.4)]" 
@@ -1842,8 +1842,8 @@ export default function Home() {
           </div>
 
           {/* MAIN CANVAS TV SCREEN */}
-          <div className="lg:col-span-7 flex flex-col space-y-6">
-            <div className={`bg-slate-900 border-4 rounded-3xl p-4 sm:p-5 shadow-2xl relative ${activeCard?.isV2 ? "border-fuchsia-900/50 shadow-[0_0_30px_rgba(217,70,239,0.15)]" : "border-slate-800"}`}>
+          <div className="lg:col-span-7 min-w-0 w-full flex flex-col space-y-6">
+            <div className={`min-w-0 w-full bg-slate-900 border-4 rounded-3xl p-3 sm:p-5 shadow-2xl relative ${activeCard?.isV2 ? "border-fuchsia-900/50 shadow-[0_0_30px_rgba(217,70,239,0.15)]" : "border-slate-800"}`}>
               <div className={`bg-black rounded-2xl overflow-hidden relative flex items-center justify-center mx-auto border transition-all duration-500 ${
                 activeCard?.isV2 
                   ? "aspect-[9/16] w-full max-w-[320px] sm:max-w-[400px] border-fuchsia-500/30" 
@@ -2008,9 +2008,9 @@ export default function Home() {
             )}
 
             {/* MINI TV TRAYS */}
-            <div className="space-y-3 pt-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">{t.recentTitle}</h3>
-              <div className="grid grid-cols-5 gap-3">
+            <div className="space-y-3 pt-2 min-w-0 w-full">
+              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300 break-words">{t.recentTitle}</h3>
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0">
                 {[...Array(5)].map((_, index) => {
                   const card = history[index];
                   // Using card.url always for preview since media is meant for PiP
@@ -2018,7 +2018,7 @@ export default function Home() {
                     <div
                       key={index}
                       onClick={() => card && setActiveCard(card)}
-                      className={`rounded-xl border-2 overflow-hidden bg-slate-900 transition relative flex items-center justify-center ${
+                      className={`min-w-0 rounded-lg sm:rounded-xl border-2 overflow-hidden bg-slate-900 transition relative flex items-center justify-center ${
                         card 
                           ? card.isV2 
                             ? "aspect-[9/16] border-fuchsia-500 hover:border-fuchsia-400 cursor-pointer shadow-[0_0_10px_rgba(217,70,239,0.2)]"
@@ -2059,7 +2059,7 @@ export default function Home() {
       </main>
 
       {/* GLOBAL FOOTER */}
-      <footer className="max-w-7xl mx-auto px-4 sm:px-6 border-t border-slate-800/60 pt-6 pb-6 text-center text-sm text-slate-500">
+      <footer className="max-w-7xl mx-auto px-3 sm:px-6 border-t border-slate-800/60 pt-6 pb-6 text-center text-xs sm:text-sm text-slate-500 break-words">
         <p>
           {t.footerText} 
           <a href="mailto:anthonyko@ai-bot-mart.org" className="text-indigo-400 hover:text-indigo-300 transition ml-1 hover:underline">
