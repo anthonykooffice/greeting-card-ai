@@ -368,7 +368,7 @@ const FESTIVE_DATA = {
         zhTitle: "星光快車 2027 (V2 畫中畫)",
         url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_1.mp4`,
         fallback: createPlaceholder("Starlight Express 2027", "%23991b1b"),
-        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752, preserveForegroundY: 840, fgKeyMode: "neutral" }
+        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752, preserveForegroundY: 840, fgKeyMode: "neutral", fgStartTime: 11.8 }
       },
       {
         id: "ny_v2_2",
@@ -602,12 +602,20 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         // Optional foreground preservation for flying stars (video_1) or lower props (video_9)
         let fgCanvas = null;
         let fgY = 0;
-        let fgH = 0;
-        if (pip.preserveForegroundY && pip.preserveForegroundY < pip.y + pip.height && typeof document !== "undefined") {
+        let fgDrawH = 0;
+        const fgStart = pip.fgStartTime ?? pip.revealTime;
+        if (
+          pip.preserveForegroundY &&
+          pip.preserveForegroundY < pip.y + pip.height &&
+          video.currentTime >= fgStart &&
+          typeof document !== "undefined"
+        ) {
           try {
             fgY = Math.max(pip.y, pip.preserveForegroundY);
-            fgH = (pip.y + pip.height) - fgY;
-            const fgW = pip.width;
+            fgDrawH = (pip.y + pip.height) - fgY;
+            const fgScale = pip.fgKeyMode === "neutral" ? 0.5 : 1;
+            const fgW = Math.max(1, Math.round(pip.width * fgScale));
+            const fgH = Math.max(1, Math.round(fgDrawH * fgScale));
             if (fgH > 0 && fgW > 0) {
               fgCanvas = window._pipFgCanvas || document.createElement("canvas");
               window._pipFgCanvas = fgCanvas;
@@ -617,12 +625,12 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
               }
               const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
               fgCtx.clearRect(0, 0, fgW, fgH);
-              fgCtx.drawImage(canvas, pip.x, fgY, fgW, fgH, 0, 0, fgW, fgH);
+              fgCtx.drawImage(canvas, pip.x, fgY, pip.width, fgDrawH, 0, 0, fgW, fgH);
               const imgData = fgCtx.getImageData(0, 0, fgW, fgH);
               const d = imgData.data;
 
               if (pip.fgKeyMode === "neutral") {
-                // Key out smooth pale-gray oval interior and close 9x9 so 3D silver stars stay solid on top
+                // Half-res warm-glow-safe star mask (4x faster on mobile; rejects cream glow)
                 const total = fgW * fgH;
                 if (!window._pipMaskA || window._pipMaskA.length !== total) {
                   window._pipMaskA = new Uint8Array(total);
@@ -631,9 +639,9 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
                 const maskA = window._pipMaskA;
                 const maskB = window._pipMaskB;
                 const cxRel = fgW / 2;
-                const cyRel = (pip.y + pip.height / 2) - fgY;
-                const rx = pip.width / 2;
-                const ry = pip.height / 2;
+                const cyRel = ((pip.y + pip.height / 2) - fgY) * fgScale;
+                const rx = (pip.width / 2) * fgScale;
+                const ry = (pip.height / 2) * fgScale;
                 const isOval = pip.shape === "oval";
 
                 for (let y = 0; y < fgH; y++) {
@@ -654,11 +662,13 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
                     const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
                     const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
                     const sat = mx - mn;
-                    maskA[idx] = (mn >= 162 && mx <= 226 && sat <= 36) ? 0 : 1;
+                    const isStarPixel = mn < 156 || (mn > 218 && sat < 35) || sat > 60;
+                    maskA[idx] = isStarPixel ? 1 : 0;
                   }
                 }
 
-                const rad = 4;
+                // Compact 5x5 closing at half-res (fills mid-silver facets without square blocks)
+                const rad = 2;
                 for (let y = 0; y < fgH; y++) {
                   const row = y * fgW;
                   let cnt = 0;
@@ -779,7 +789,11 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         ctx.restore();
 
         if (fgCanvas) {
-          ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgH);
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgDrawH);
+          ctx.restore();
         }
       }
     }
@@ -957,26 +971,39 @@ export default function Home() {
     };
   }, []);
 
-  // LIVE V2 PIP CANVAS PREVIEW LOOP
+  // LIVE V2 PIP CANVAS PREVIEW LOOP (Frame-deduplicated so 120Hz phones stay smooth without jitter)
   useEffect(() => {
     let animationFrameId;
+    let lastBaseTime = -1;
+    let lastUserTime = -1;
+    let drewLoadedImage = false;
+
     const renderLivePreview = () => {
       if (activeCard?.pipConfig && canvasRef.current && videoRef.current) {
         const video = videoRef.current;
         if (video.readyState >= 2) {
-          const ctx = canvasRef.current.getContext("2d");
           const activeMediaRef = attachedMedia && attachedMedia.type === "video" ? userVideoRef : userImageRef;
-          const styleObj = t.styles.find((s) => s.key === selectedStyle);
-          drawCanvasFrame(
-            ctx,
-            canvasRef.current,
-            video,
-            activeCard,
-            selectedFont,
-            textColor,
-            styleObj,
-            activeMediaRef
-          );
+          const userTime = attachedMedia?.type === "video" && userVideoRef.current ? userVideoRef.current.currentTime : 0;
+          const imgJustLoaded = attachedMedia?.type === "image" && Boolean(userImageRef.current?.complete) && !drewLoadedImage;
+
+          if (video.currentTime !== lastBaseTime || userTime !== lastUserTime || imgJustLoaded) {
+            lastBaseTime = video.currentTime;
+            lastUserTime = userTime;
+            if (imgJustLoaded) drewLoadedImage = true;
+
+            const ctx = canvasRef.current.getContext("2d");
+            const styleObj = t.styles.find((s) => s.key === selectedStyle);
+            drawCanvasFrame(
+              ctx,
+              canvasRef.current,
+              video,
+              activeCard,
+              selectedFont,
+              textColor,
+              styleObj,
+              activeMediaRef
+            );
+          }
         }
       }
       animationFrameId = requestAnimationFrame(renderLivePreview);
