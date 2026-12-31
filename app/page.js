@@ -30,11 +30,11 @@ const createPlaceholder = (title, bgColor = "%231e293b", textColor = "%23ffd700"
 
 const MEDIA_BASE_URL = "https://pub-d9f6793d350d4526a93d553dd1b42e62.r2.dev";
 
-// [CHANGE 1] Seasonal categories moved to the top row
+// [CHANGE 1] Happy New Year promoted to #1 default slot in the top row
 const ORDERED_CATEGORIES = [
-  "Merry Christmas",
   "Happy New Year",
   "Happy Chinese New Year",
+  "Merry Christmas",
   "Happy Birthday",
   "Happy Valentine's Day",
   "Happy Easter",
@@ -359,6 +359,92 @@ const FESTIVE_DATA = {
     heroImage: `${MEDIA_BASE_URL}/assets/Happy-New-Year/Happy-New-Year-1.mp4`,
     heroFallback: createPlaceholder("Happy New Year 2027", "%23d97706"),
     themeColor: "from-amber-400/40 via-yellow-600/30 to-orange-500/40",
+
+    // --- NEW V2 PIP ENGINE DATA FOR HAPPY NEW YEAR 2027 ---
+    v2PipTemplates: [
+      {
+        id: "ny_v2_1",
+        title: "Starlight Express 2027",
+        zhTitle: "星光快車 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_1.mp4`,
+        fallback: createPlaceholder("Starlight Express 2027", "%23991b1b"),
+        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752 }
+      },
+      {
+        id: "ny_v2_2",
+        title: "Crystal Palace Fireworks 2027",
+        zhTitle: "璀璨水晶宮煙花 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_2.mp4`,
+        fallback: createPlaceholder("Crystal Palace 2027", "%23be123c"),
+        pipConfig: { revealTime: 9.5, shape: "rect", x: 289, y: 638, width: 503, height: 692 }
+      },
+      {
+        id: "ny_v2_3",
+        title: "Ruby Ribbon & Crystal 2027 Frame",
+        zhTitle: "紅寶石絲帶璀璨 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_3.mp4`,
+        fallback: createPlaceholder("Ruby Ribbon 2027", "%23b91c1c"),
+        pipConfig: { revealTime: 8.1, shape: "rect", x: 266, y: 560, width: 550, height: 731 }
+      },
+      {
+        id: "ny_v2_4",
+        title: "Gift Box Fireworks & Balloons 2027",
+        zhTitle: "璀璨禮盒七彩煙花 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_4.mp4`,
+        fallback: createPlaceholder("Gift Box 2027", "%23be123c"),
+        pipConfig: { revealTime: 8.4, shape: "rect", x: 252, y: 570, width: 584, height: 853 }
+      },
+      {
+        id: "ny_v2_5",
+        title: "Jeweled 2027 Fireworks Reveal",
+        zhTitle: "璀璨寶石煙花 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_5.mp4`,
+        fallback: createPlaceholder("Jeweled 2027", "%23be123c"),
+        pipConfig: { revealTime: 7.1, shape: "rect", x: 201, y: 573, width: 677, height: 998 }
+      },
+      {
+        id: "ny_v2_6",
+        title: "Welcome 2027 Colorful Ribbon Frame",
+        zhTitle: "繽紛絲帶歡迎 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_6.mp4`,
+        fallback: createPlaceholder("Welcome 2027", "%23be123c"),
+        pipConfig: { revealTime: 7.2, shape: "rect", x: 264, y: 707, width: 550, height: 828 }
+      },
+      {
+        id: "ny_v2_7",
+        title: "Filigree Gift Box & Butterflies 2027",
+        zhTitle: "金絲禮盒蝴蝶煙花 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_7.mp4`,
+        fallback: createPlaceholder("Filigree Gift 2027", "%23be123c"),
+        pipConfig: { revealTime: 7.4, shape: "rect", x: 256, y: 750, width: 574, height: 883 }
+      },
+      {
+        id: "ny_v2_8",
+        title: "Peace Love Unity Health 2027 Frame",
+        zhTitle: "愛與和平璀璨金框 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_8.mp4`,
+        fallback: createPlaceholder("Peace & Love 2027", "%23be123c"),
+        pipConfig: { revealTime: 9.0, shape: "rect", x: 229, y: 468, width: 626, height: 894 }
+      },
+      {
+        id: "ny_v2_9",
+        title: "Diamond 9:16 Gift Box Gala 2027",
+        zhTitle: "璀璨鑽石禮盒 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_9.mp4`,
+        fallback: createPlaceholder("Diamond Gala 2027", "%23be123c"),
+        pipConfig: { revealTime: 7.4, shape: "rect", x: 203, y: 435, width: 675, height: 1205 }
+      },
+      {
+        id: "ny_v2_10",
+        title: "Golden Baroque & Peace Gala 2027",
+        zhTitle: "金耀巴洛克和平賀歲 2027 (V2 畫中畫)",
+        url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_10.mp4`,
+        fallback: createPlaceholder("Golden Baroque 2027", "%23b45309"),
+        pipConfig: { revealTime: 8.5, shape: "rect", x: 287, y: 567, width: 505, height: 792 }
+      }
+    ],
+    // ------------------------------------------------------
+
     presets: [
       { id: "n1", title: "Midnight Fireworks Sky", zhTitle: "璀璨夜空煙花", url: `${MEDIA_BASE_URL}/assets/Happy-New-Year/Happy-New-Year-1.mp4`, fallback: createPlaceholder("Fireworks Sky", "%23b45309") },
       { id: "n2", title: "Golden Champagne Celebration", zhTitle: "金色香檳慶典", url: `${MEDIA_BASE_URL}/assets/Happy-New-Year/Happy-New-Year-2.mp4`, fallback: createPlaceholder("Champagne Celebration", "%23d97706") },
@@ -607,7 +693,7 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
 
-  const words = card.text ? card.text.split(" ") : ["Happy", "Birthday!"];
+  const words = card.text ? card.text.split(" ") : ["Happy", "New", "Year!"];
   let lines = [];
   let currentLine = "";
 
@@ -645,17 +731,17 @@ export default function Home() {
   const [lang, setLang] = useState("en");
   const t = TRANSLATIONS[lang];
 
-  // [CHANGE 2] Default landing state set to Merry Christmas (V2 PiP)
-  const [selectedCategory, setSelectedCategory] = useState("Merry Christmas");
+  // [CHANGE 2] Default landing state set to Happy New Year (V2 PiP)
+  const [selectedCategory, setSelectedCategory] = useState("Happy New Year");
   const [selectedRelationship, setSelectedRelationship] = useState("couples");
   // --- V2 STATE HOOK ---
   const [isV2Mode, setIsV2Mode] = useState(true); 
-  const [selectedPreset, setSelectedPreset] = useState(FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0]);
+  const [selectedPreset, setSelectedPreset] = useState(FESTIVE_DATA["Happy New Year"].v2PipTemplates[0]);
   const [selectedStyle, setSelectedStyle] = useState("Photo");
   
   const [toName, setToName] = useState("Dearest [Recipient Name]");
   const [fromName, setFromName] = useState("With Love [Sender Name]");
-  const [customText, setCustomText] = useState(FESTIVE_DATA["Merry Christmas"].ideas[0].en);
+  const [customText, setCustomText] = useState(FESTIVE_DATA["Happy New Year"].ideas[0].en);
 
   const [selectedFont, setSelectedFont] = useState(FONT_OPTIONS[0]);
   const [fontSize, setFontSize] = useState("text-xs sm:text-sm");
@@ -679,19 +765,19 @@ export default function Home() {
   const [preparedShareData, setPreparedShareData] = useState(null);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
 
-  // [CHANGE 3] Initial staged card set to Merry Christmas V2 PiP
+  // [CHANGE 3] Initial staged card set to Happy New Year V2 PiP
   const initialStaged = {
     id: 1,
-    category: "Merry Christmas",
+    category: "Happy New Year",
     style: "Photo",
     to: toName,
     from: fromName,
     text: customText,
     fontCss: FONT_OPTIONS[0].cssVar,
-    url: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].url,
-    fallback: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].fallback,
+    url: FESTIVE_DATA["Happy New Year"].v2PipTemplates[0].url,
+    fallback: FESTIVE_DATA["Happy New Year"].v2PipTemplates[0].fallback,
     media: null,
-    pipConfig: FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0].pipConfig,
+    pipConfig: FESTIVE_DATA["Happy New Year"].v2PipTemplates[0].pipConfig,
     isV2: true
   };
 
@@ -774,7 +860,7 @@ export default function Home() {
     }
   };
 
-  // [CHANGE 4] Keep Merry Christmas in V2 PiP mode & sync greeting text on category switch
+  // [CHANGE 4] Activate V2 PiP mode for both Happy New Year & Merry Christmas and sync greeting text
   const handleCategoryChange = (cat) => {
     setSelectedCategory(cat);
     if (attachedMedia?.url && attachedMedia.url.startsWith("blob:")) {
@@ -782,9 +868,9 @@ export default function Home() {
     }
     setAttachedMedia(null);
 
-    if (cat === "Merry Christmas") {
+    if (cat === "Happy New Year" || cat === "Merry Christmas") {
       setIsV2Mode(true);
-      setSelectedPreset(FESTIVE_DATA["Merry Christmas"].v2PipTemplates[0]);
+      setSelectedPreset(FESTIVE_DATA[cat].v2PipTemplates[0]);
     } else {
       setIsV2Mode(false);
       if (cat === "Happy Birthday") {
@@ -1204,7 +1290,9 @@ export default function Home() {
     ? FESTIVE_DATA["Happy Birthday"].relationshipPresets[selectedRelationship]
     : FESTIVE_DATA[selectedCategory].presets;
 
-  const v2PipTemplates = FESTIVE_DATA["Merry Christmas"].v2PipTemplates;
+  // Dynamic V2 PiP template list for any category supporting V2 PiP (Happy New Year, Merry Christmas, Happy Birthday)
+  const currentV2Templates = FESTIVE_DATA[selectedCategory]?.v2PipTemplates || null;
+  const hasV2Templates = Boolean(currentV2Templates && currentV2Templates.length > 0);
 
   // REUSABLE UPLOAD BLOCK JSX
   const UploadMediaBtn = (
@@ -1514,7 +1602,7 @@ export default function Home() {
                 ))}
               </div>
 
-              {(selectedCategory === "Happy Birthday" || selectedCategory === "Merry Christmas") && (
+              {hasV2Templates && (
                 <>
                     {/* V2 PIP MAGIC SECTOR INJECTION */}
                     <div className="mb-5 bg-gradient-to-r from-fuchsia-950 to-indigo-950 p-3 sm:p-4 rounded-xl border border-fuchsia-500/30 min-w-0 w-full overflow-hidden">
@@ -1523,9 +1611,9 @@ export default function Home() {
                             <span className="min-w-0 leading-snug break-words">V2 PiP Magic (Picture-in-Picture) / 全新 V2 畫中畫技術</span>
                         </label>
                         
-                        {selectedCategory === "Happy Birthday" && (
+                        {currentV2Templates.length <= 5 ? (
                             <div className="grid grid-cols-5 gap-1.5 sm:gap-3 mb-4 min-w-0 p-0.5">
-                                {FESTIVE_DATA["Happy Birthday"].v2PipTemplates.map((preset) => (
+                                {currentV2Templates.map((preset) => (
                                 <button
                                     key={preset.id}
                                     onClick={() => handlePresetSelect(preset, true)}
@@ -1546,12 +1634,10 @@ export default function Home() {
                                 </button>
                                 ))}
                             </div>
-                        )}
-                        
-                        {selectedCategory === "Merry Christmas" && (
+                        ) : (
                             <div className="space-y-2.5 sm:space-y-4 mb-4 min-w-0">
                                 <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0 p-0.5">
-                                    {v2PipTemplates.slice(0, 5).map((preset) => (
+                                    {currentV2Templates.slice(0, 5).map((preset) => (
                                     <button
                                         key={preset.id}
                                         onClick={() => handlePresetSelect(preset, true)}
@@ -1573,7 +1659,7 @@ export default function Home() {
                                     ))}
                                 </div>
                                 <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0 p-0.5">
-                                    {v2PipTemplates.slice(5, 10).map((preset) => (
+                                    {currentV2Templates.slice(5, 10).map((preset) => (
                                     <button
                                         key={preset.id}
                                         onClick={() => handlePresetSelect(preset, true)}
@@ -1661,8 +1747,8 @@ export default function Home() {
                 ))}
               </div>
 
-              {/* UPLOAD BUTTON FALLBACK FOR NON-BIRTHDAY/CHRISTMAS CATEGORIES */}
-              {selectedCategory !== "Happy Birthday" && selectedCategory !== "Merry Christmas" && (
+              {/* UPLOAD BUTTON FALLBACK FOR V1-ONLY CATEGORIES */}
+              {!hasV2Templates && (
                 <div className="mt-5 min-w-0 w-full space-y-3">
                   {UploadMediaBtn}
                   {DisclaimerText}
