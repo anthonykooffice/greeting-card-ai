@@ -368,7 +368,7 @@ const FESTIVE_DATA = {
         zhTitle: "星光快車 2027 (V2 畫中畫)",
         url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_1.mp4`,
         fallback: createPlaceholder("Starlight Express 2027", "%23991b1b"),
-        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752 }
+        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752, preserveForegroundY: 840, fgKeyMode: "neutral" }
       },
       {
         id: "ny_v2_2",
@@ -599,7 +599,7 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
       const isImageReady = userMedia.tagName === 'IMG' && userMedia.complete;
 
       if (isVideoReady || isImageReady) {
-        // Optional foreground preservation for lower props (e.g., gift box & champagne glass in video_9)
+        // Optional foreground preservation for flying stars (video_1) or lower props (video_9)
         let fgCanvas = null;
         let fgY = 0;
         let fgH = 0;
@@ -607,27 +607,126 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
           try {
             fgY = Math.max(pip.y, pip.preserveForegroundY);
             fgH = (pip.y + pip.height) - fgY;
-            if (fgH > 0) {
+            const fgW = pip.width;
+            if (fgH > 0 && fgW > 0) {
               fgCanvas = window._pipFgCanvas || document.createElement("canvas");
               window._pipFgCanvas = fgCanvas;
-              if (fgCanvas.width !== pip.width || fgCanvas.height !== fgH) {
-                fgCanvas.width = pip.width;
+              if (fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
+                fgCanvas.width = fgW;
                 fgCanvas.height = fgH;
               }
               const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
-              fgCtx.clearRect(0, 0, pip.width, fgH);
-              fgCtx.drawImage(canvas, pip.x, fgY, pip.width, fgH, 0, 0, pip.width, fgH);
-              const imgData = fgCtx.getImageData(0, 0, pip.width, fgH);
+              fgCtx.clearRect(0, 0, fgW, fgH);
+              fgCtx.drawImage(canvas, pip.x, fgY, fgW, fgH, 0, 0, fgW, fgH);
+              const imgData = fgCtx.getImageData(0, 0, fgW, fgH);
               const d = imgData.data;
-              for (let i = 0; i < d.length; i += 4) {
-                const r = d[i], g = d[i + 1], b = d[i + 2];
-                const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                const sat = mx - mn;
-                if (mn > 195 && sat < 35) {
-                  d[i + 3] = 0; // Key out hollow white portal pixels
-                } else if (mn > 180 && sat < 48) {
-                  d[i + 3] = 90; // Soft edge feather
+
+              if (pip.fgKeyMode === "neutral") {
+                // Key out smooth pale-gray oval interior and close 9x9 so 3D silver stars stay solid on top
+                const total = fgW * fgH;
+                if (!window._pipMaskA || window._pipMaskA.length !== total) {
+                  window._pipMaskA = new Uint8Array(total);
+                  window._pipMaskB = new Uint8Array(total);
+                }
+                const maskA = window._pipMaskA;
+                const maskB = window._pipMaskB;
+                const cxRel = fgW / 2;
+                const cyRel = (pip.y + pip.height / 2) - fgY;
+                const rx = pip.width / 2;
+                const ry = pip.height / 2;
+                const isOval = pip.shape === "oval";
+
+                for (let y = 0; y < fgH; y++) {
+                  const dyNorm = isOval ? (y - cyRel) / ry : 0;
+                  const dy2 = dyNorm * dyNorm;
+                  const row = y * fgW;
+                  for (let x = 0; x < fgW; x++) {
+                    const idx = row + x;
+                    if (isOval) {
+                      const dxNorm = (x - cxRel) / rx;
+                      if (dxNorm * dxNorm + dy2 > 1.0) {
+                        maskA[idx] = 0;
+                        continue;
+                      }
+                    }
+                    const p = idx * 4;
+                    const r = d[p], g = d[p + 1], b = d[p + 2];
+                    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    const sat = mx - mn;
+                    maskA[idx] = (mn >= 162 && mx <= 226 && sat <= 36) ? 0 : 1;
+                  }
+                }
+
+                const rad = 4;
+                for (let y = 0; y < fgH; y++) {
+                  const row = y * fgW;
+                  let cnt = 0;
+                  const initEnd = rad + 1 < fgW ? rad + 1 : fgW;
+                  for (let x = 0; x < initEnd; x++) cnt += maskA[row + x];
+                  for (let x = 0; x < fgW; x++) {
+                    maskB[row + x] = cnt > 0 ? 1 : 0;
+                    if (x + rad + 1 < fgW) cnt += maskA[row + x + rad + 1];
+                    if (x - rad >= 0) cnt -= maskA[row + x - rad];
+                  }
+                }
+                for (let x = 0; x < fgW; x++) {
+                  let cnt = 0;
+                  const initEnd = rad + 1 < fgH ? rad + 1 : fgH;
+                  for (let y = 0; y < initEnd; y++) cnt += maskB[y * fgW + x];
+                  for (let y = 0; y < fgH; y++) {
+                    maskA[y * fgW + x] = cnt > 0 ? 1 : 0;
+                    if (y + rad + 1 < fgH) cnt += maskB[(y + rad + 1) * fgW + x];
+                    if (y - rad >= 0) cnt -= maskB[(y - rad) * fgW + x];
+                  }
+                }
+                for (let y = 0; y < fgH; y++) {
+                  const row = y * fgW;
+                  let cnt = 0, win = 0;
+                  const initEnd = rad + 1 < fgW ? rad + 1 : fgW;
+                  for (let x = 0; x < initEnd; x++) { cnt += maskA[row + x]; win++; }
+                  for (let x = 0; x < fgW; x++) {
+                    maskB[row + x] = cnt === win ? 1 : 0;
+                    if (x + rad + 1 < fgW) { cnt += maskA[row + x + rad + 1]; win++; }
+                    if (x - rad >= 0) { cnt -= maskA[row + x - rad]; win--; }
+                  }
+                }
+                for (let x = 0; x < fgW; x++) {
+                  let cnt = 0, win = 0;
+                  const initEnd = rad + 1 < fgH ? rad + 1 : fgH;
+                  for (let y = 0; y < initEnd; y++) { cnt += maskB[y * fgW + x]; win++; }
+                  for (let y = 0; y < fgH; y++) {
+                    maskA[y * fgW + x] = cnt === win ? 1 : 0;
+                    if (y + rad + 1 < fgH) { cnt += maskB[(y + rad + 1) * fgW + x]; win++; }
+                    if (y - rad >= 0) { cnt -= maskB[(y - rad) * fgW + x]; win--; }
+                  }
+                }
+
+                for (let y = 0; y < fgH; y++) {
+                  const dyNorm = isOval ? (y - cyRel) / ry : 0;
+                  const dy2 = dyNorm * dyNorm;
+                  const row = y * fgW;
+                  for (let x = 0; x < fgW; x++) {
+                    const idx = row + x;
+                    let keep = maskA[idx] === 1;
+                    if (keep && isOval) {
+                      const dxNorm = (x - cxRel) / rx;
+                      if (dxNorm * dxNorm + dy2 > 1.0) keep = false;
+                    }
+                    if (!keep) d[idx * 4 + 3] = 0;
+                  }
+                }
+              } else {
+                for (let i = 0; i < d.length; i += 4) {
+                  const r = d[i], g = d[i + 1], b = d[i + 2];
+                  const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                  const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                  const sat = mx - mn;
+                  if (mn > 195 && sat < 35) {
+                    d[i + 3] = 0;
+                  } else if (mn > 180 && sat < 48) {
+                    d[i + 3] = 90;
+                  }
                 }
               }
               fgCtx.putImageData(imgData, 0, 0);
@@ -662,7 +761,6 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         
         ctx.clip(); 
         
-        // SMART OBJECT-FIT: COVER LOGIC TO PREVENT OVER-SIZING/STRETCHING
         const mediaW = userMedia.videoWidth || userMedia.naturalWidth || userMedia.width;
         const mediaH = userMedia.videoHeight || userMedia.naturalHeight || userMedia.height;
         
@@ -680,7 +778,6 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         
         ctx.restore();
 
-        // Re-overlay preserved foreground props (gift box & champagne glass) cleanly over the PiP media
         if (fgCanvas) {
           ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgH);
         }
@@ -689,7 +786,6 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
   }
 
   // 3. TEXT RENDERING LOGIC (Applies to BOTH V1 and V2)
-  // Reduced height from 30% to 18% and lowered opacity so animated characters are not blocked
   const overlayH = h * 0.18;
   const overlayY = h - overlayH;
   const grad = ctx.createLinearGradient(0, overlayY, 0, h);
@@ -832,7 +928,6 @@ export default function Home() {
   const videoRef = useRef(null);
   const requestRef = useRef();
 
-  // Close Share Modal and return cleanly to the top of the home page
   const handleReturnToTop = () => {
     shareTriggeredRef.current = false;
     setShareModalOpen(false);
@@ -843,7 +938,6 @@ export default function Home() {
     }
   };
 
-  // Auto-close Share Modal & return to top when user returns to browser after sharing in WhatsApp/WeChat
   useEffect(() => {
     const onReturnToTab = () => {
       if (document.visibilityState === "visible" && shareTriggeredRef.current) {
@@ -863,7 +957,7 @@ export default function Home() {
     };
   }, []);
 
-  // LIVE V2 PIP CANVAS PREVIEW LOOP (Runs during live preview, download, and sharing)
+  // LIVE V2 PIP CANVAS PREVIEW LOOP
   useEffect(() => {
     let animationFrameId;
     const renderLivePreview = () => {
@@ -997,7 +1091,6 @@ export default function Home() {
     setCustomText(currentIdeas[randomIndex][lang]);
   };
 
-  // FIX 1: Use URL.createObjectURL(file) for uploaded MP4 videos instead of FileReader base64
   const handleMediaUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -1062,7 +1155,6 @@ export default function Home() {
 
     video.currentTime = 0;
 
-    // FIX 3: Ensure uploaded PiP video is loaded, reset to 0, and playing before recording starts
     if (userVideoRef.current && attachedMedia?.type === 'video') {
       const pipVid = userVideoRef.current;
       pipVid.muted = true;
@@ -1205,7 +1297,6 @@ export default function Home() {
         if (elapsed >= recDuration) {
           if (recorder.state !== "inactive") recorder.stop();
         } else {
-          // CALL THE UNIVERSAL ENGINE
           drawCanvasFrame(ctx, canvas, video, activeCard, selectedFont, textColor, activeStyleObj, activeMediaRef);
           requestAnimationFrame(loop);
         }
@@ -1237,7 +1328,6 @@ export default function Home() {
       }
     }
 
-    // FIX 3 (Gesture Unlock): Unlock uploaded PiP video playback inside user click gesture
     if (activeCard.isV2 && attachedMedia?.type === 'video' && userVideoRef.current) {
       userVideoRef.current.muted = true;
       try {
@@ -1366,11 +1456,9 @@ export default function Home() {
     ? FESTIVE_DATA["Happy Birthday"].relationshipPresets[selectedRelationship]
     : FESTIVE_DATA[selectedCategory].presets;
 
-  // Dynamic V2 PiP template list for any category supporting V2 PiP (Happy New Year, Merry Christmas, Happy Birthday)
   const currentV2Templates = FESTIVE_DATA[selectedCategory]?.v2PipTemplates || null;
   const hasV2Templates = Boolean(currentV2Templates && currentV2Templates.length > 0);
 
-  // REUSABLE UPLOAD BLOCK JSX
   const UploadMediaBtn = (
     <div className={`min-w-0 w-full bg-slate-950 border p-3 sm:p-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-between ${isV2Mode ? "border-fuchsia-500/50 shadow-[0_0_15px_rgba(217,70,239,0.2)]" : "border-slate-700 hover:border-slate-600 text-slate-300"}`}>
       <label className="min-w-0 flex items-center space-x-2 sm:space-x-3 cursor-pointer flex-1">
@@ -1414,7 +1502,6 @@ export default function Home() {
         }
       `}</style>
       
-      {/* FIX 2: IN-VIEWPORT HIDDEN MEDIA ELEMENTS FOR V2 PIP (Ensures Chrome/Edge actively decode uploaded MP4 frames) */}
       <div
         style={{
           position: "fixed",
@@ -1511,7 +1598,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* SHARE ACTION MODAL (z-[80] sits cleanly above sticky header; scrollable on mobile; auto-returns to top) */}
+      {/* SHARE ACTION MODAL */}
       {shareModalOpen && preparedShareData && (
         <div
           onClick={handleReturnToTop}
@@ -1778,7 +1865,6 @@ export default function Home() {
                             </div>
                         )}
 
-                        {/* UPLOAD BUTTON (MOVED EXACTLY TO ARROW LOCATION) */}
                         <div className="min-w-0 w-full space-y-3 pt-2 border-t border-fuchsia-500/30">
                            {UploadMediaBtn}
                            {DisclaimerText}
@@ -1842,7 +1928,6 @@ export default function Home() {
                 ))}
               </div>
 
-              {/* UPLOAD BUTTON FALLBACK FOR V1-ONLY CATEGORIES */}
               {!hasV2Templates && (
                 <div className="mt-5 min-w-0 w-full space-y-3">
                   {UploadMediaBtn}
@@ -1889,7 +1974,6 @@ export default function Home() {
             <Layers className="h-5 w-5 text-amber-400" />
             <span>{t.stageBtn}</span>
             </button>
-
 
             {/* 3. MULTI-FIELD PERSONALIZATION INPUTS & TYPOGRAPHY STUDIO */}
             <div className="space-y-5 min-w-0">
@@ -2031,13 +2115,13 @@ export default function Home() {
                   : "aspect-video w-full border-slate-800"
               }`}>
                 
-                {/* V2 Live PiP Status Pill (Compact for mobile so it doesn't crowd controls) */}
+                {/* Compact V2 Live PiP Status Pill */}
                 {activeCard?.pipConfig && attachedMedia && !isGenerating && (
-                    <div className="absolute top-4 right-3 z-30 pointer-events-none">
-                         <div className="bg-fuchsia-600/80 px-2.5 py-1 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1 shadow-lg">
+                    <div className="absolute top-3 right-3 z-30 pointer-events-none max-w-[125px]">
+                         <div className="bg-fuchsia-600/80 px-2 py-1 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1 shadow-lg">
                              <Sparkles className="h-3 w-3 text-yellow-200 animate-pulse shrink-0" />
-                             <span className="text-[10px] font-bold text-white uppercase tracking-wider">
-                               {isDownloading || isSharing ? `Recording (${downloadProgress}%)` : "Live PiP"}
+                             <span className="text-[10px] font-bold text-white uppercase tracking-wider truncate">
+                               {isDownloading || isSharing ? `${downloadProgress}%` : "PiP"}
                              </span>
                          </div>
                     </div>
@@ -2051,7 +2135,6 @@ export default function Home() {
                 ) : activeCard ? (
                   <div className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
                     
-                    {/* The main video player & Live V2 PiP Canvas */}
                     <div className="relative w-full h-full flex items-center justify-center">
                         <video 
                             ref={videoRef}
@@ -2071,7 +2154,6 @@ export default function Home() {
                             }`} 
                         />
 
-                        {/* LIVE V2 PIP COMPOSITE CANVAS OVERLAY */}
                         {activeCard?.pipConfig && (
                           <canvas
                             ref={canvasRef}
@@ -2081,7 +2163,7 @@ export default function Home() {
                           />
                         )}
 
-                        <div className="absolute top-4 left-3 flex items-center space-x-2 z-30 pointer-events-auto">
+                        <div className="absolute top-3 left-3 flex items-center space-x-2 z-30 pointer-events-auto">
                             <button
                             onClick={toggleVideoPlayback}
                             className="bg-black/70 hover:bg-black/90 text-white p-2.5 sm:p-3 rounded-full backdrop-blur transition border border-white/30"
@@ -2099,7 +2181,6 @@ export default function Home() {
                         </div>
                     </div>
 
-                    {/* HTML Text Overlay for V1 modes only (V2 mode renders text directly on the Live PiP Canvas) */}
                     {!activeCard?.pipConfig && (
                       <div className="absolute bottom-0 left-0 right-0 h-[18%] bg-gradient-to-t from-black/70 via-black/40 to-transparent flex flex-col justify-end pb-2.5 px-4 pointer-events-none z-20">
                       <div className="text-center space-y-0.5 max-w-[90%] mx-auto drop-shadow-md">
@@ -2147,7 +2228,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* DUAL ACTION BUTTONS (IMPRINTED FILE EXPORTS) */}
+            {/* DUAL ACTION BUTTONS */}
             {activeCard && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
                 <button
@@ -2194,7 +2275,6 @@ export default function Home() {
               <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0">
                 {[...Array(5)].map((_, index) => {
                   const card = history[index];
-                  // Using card.url always for preview since media is meant for PiP
                   return (
                     <div
                       key={index}
