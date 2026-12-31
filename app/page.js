@@ -432,7 +432,7 @@ const FESTIVE_DATA = {
         zhTitle: "璀璨鑽石禮盒 2027 (V2 畫中畫)",
         url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_9.mp4`,
         fallback: createPlaceholder("Diamond Gala 2027", "%23be123c"),
-        pipConfig: { revealTime: 7.4, shape: "rect", x: 203, y: 435, width: 675, height: 1205 }
+        pipConfig: { revealTime: 7.4, shape: "rect", x: 203, y: 435, width: 675, height: 1205, preserveForegroundY: 1455 }
       },
       {
         id: "ny_v2_10",
@@ -599,6 +599,44 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
       const isImageReady = userMedia.tagName === 'IMG' && userMedia.complete;
 
       if (isVideoReady || isImageReady) {
+        // Optional foreground preservation for lower props (e.g., gift box & champagne glass in video_9)
+        let fgCanvas = null;
+        let fgY = 0;
+        let fgH = 0;
+        if (pip.preserveForegroundY && pip.preserveForegroundY < pip.y + pip.height && typeof document !== "undefined") {
+          try {
+            fgY = Math.max(pip.y, pip.preserveForegroundY);
+            fgH = (pip.y + pip.height) - fgY;
+            if (fgH > 0) {
+              fgCanvas = window._pipFgCanvas || document.createElement("canvas");
+              window._pipFgCanvas = fgCanvas;
+              if (fgCanvas.width !== pip.width || fgCanvas.height !== fgH) {
+                fgCanvas.width = pip.width;
+                fgCanvas.height = fgH;
+              }
+              const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
+              fgCtx.clearRect(0, 0, pip.width, fgH);
+              fgCtx.drawImage(canvas, pip.x, fgY, pip.width, fgH, 0, 0, pip.width, fgH);
+              const imgData = fgCtx.getImageData(0, 0, pip.width, fgH);
+              const d = imgData.data;
+              for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                const sat = mx - mn;
+                if (mn > 195 && sat < 35) {
+                  d[i + 3] = 0; // Key out hollow white portal pixels
+                } else if (mn > 180 && sat < 48) {
+                  d[i + 3] = 90; // Soft edge feather
+                }
+              }
+              fgCtx.putImageData(imgData, 0, 0);
+            }
+          } catch (e) {
+            fgCanvas = null;
+          }
+        }
+
         ctx.save();
         ctx.beginPath();
         
@@ -641,6 +679,11 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         }
         
         ctx.restore();
+
+        // Re-overlay preserved foreground props (gift box & champagne glass) cleanly over the PiP media
+        if (fgCanvas) {
+          ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgH);
+        }
       }
     }
   }
@@ -764,6 +807,7 @@ export default function Home() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [preparedShareData, setPreparedShareData] = useState(null);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  const shareTriggeredRef = useRef(false);
 
   // [CHANGE 3] Initial staged card set to Happy New Year V2 PiP
   const initialStaged = {
@@ -787,6 +831,37 @@ export default function Home() {
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
   const requestRef = useRef();
+
+  // Close Share Modal and return cleanly to the top of the home page
+  const handleReturnToTop = () => {
+    shareTriggeredRef.current = false;
+    setShareModalOpen(false);
+    setPreparedShareData(null);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      document.documentElement.scrollTop = 0;
+    }
+  };
+
+  // Auto-close Share Modal & return to top when user returns to browser after sharing in WhatsApp/WeChat
+  useEffect(() => {
+    const onReturnToTab = () => {
+      if (document.visibilityState === "visible" && shareTriggeredRef.current) {
+        handleReturnToTop();
+      }
+    };
+    const onWindowFocus = () => {
+      if (shareTriggeredRef.current) {
+        handleReturnToTop();
+      }
+    };
+    document.addEventListener("visibilitychange", onReturnToTab);
+    window.addEventListener("focus", onWindowFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturnToTab);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, []);
 
   // LIVE V2 PIP CANVAS PREVIEW LOOP (Runs during live preview, download, and sharing)
   useEffect(() => {
@@ -1205,6 +1280,7 @@ export default function Home() {
           navigator.clipboard.writeText(shareCaption).catch(() => {});
         }
 
+        shareTriggeredRef.current = false;
         setPreparedShareData({
           file,
           blob,
@@ -1375,7 +1451,7 @@ export default function Home() {
 
       {/* POLICY OVERLAY MODAL */}
       {policyModalOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-2xl w-full p-6 sm:p-10 space-y-8 shadow-2xl relative">
             <button 
               onClick={() => setPolicyModalOpen(false)}
@@ -1435,43 +1511,51 @@ export default function Home() {
         </div>
       )}
 
-      {/* SHARE ACTION MODAL */}
+      {/* SHARE ACTION MODAL (z-[80] sits cleanly above sticky header; scrollable on mobile; auto-returns to top) */}
       {shareModalOpen && preparedShareData && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl relative">
+        <div
+          onClick={handleReturnToTop}
+          className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl relative"
+          >
             <button 
-              onClick={() => setShareModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800"
+              onClick={handleReturnToTop}
+              aria-label="Close and return to top"
+              className="absolute top-3.5 right-3.5 text-slate-300 hover:text-white p-2 rounded-lg bg-slate-800 border border-slate-700"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <div className="flex items-center space-x-3 text-emerald-400">
-              <CheckCircle2 className="h-8 w-8 shrink-0" />
-              <div>
-                <h3 className="text-lg font-extrabold text-white">E-Card Video Ready to Share!</h3>
+            <div className="flex items-center space-x-3 text-emerald-400 pr-10">
+              <CheckCircle2 className="h-7 w-7 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-extrabold text-white leading-tight">E-Card Video Ready to Share!</h3>
                 <p className="text-xs text-slate-300">Video downloaded & caption copied.</p>
               </div>
             </div>
 
             <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-xs text-slate-300 space-y-2">
-              <p className="font-semibold text-amber-300 flex items-center space-x-1">
-                <FileVideo className="h-4 w-4 text-amber-400" />
-                <span>Downloaded File: {preparedShareData.fileName}</span>
+              <p className="font-semibold text-amber-300 flex items-start space-x-1.5 min-w-0">
+                <FileVideo className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                <span className="break-all">Downloaded File: {preparedShareData.fileName}</span>
               </p>
-              <div className="bg-slate-900 p-2.5 rounded-lg whitespace-pre-wrap font-sans text-slate-200 border border-slate-800">
+              <div className="bg-slate-900 p-2.5 rounded-lg whitespace-pre-wrap font-sans text-slate-200 border border-slate-800 break-words">
                 {preparedShareData.shareCaption}
               </div>
             </div>
 
-            <div className="bg-emerald-900/30 border border-emerald-600/50 rounded-xl p-3 flex items-start space-x-2 text-emerald-400 text-sm font-bold">
+            <div className="bg-emerald-900/30 border border-emerald-600/50 rounded-xl p-3 flex items-start space-x-2 text-emerald-400 text-xs sm:text-sm font-bold">
               <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
               <span>✓ Video saved to device & caption copied! Tap green button below to send to WhatsApp.</span>
             </div>
 
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2.5 pt-1">
               <button
                 onClick={async () => {
+                  shareTriggeredRef.current = true;
                   try {
                     if (navigator.canShare && navigator.canShare({ files: [preparedShareData.file] })) {
                       await navigator.share({
@@ -1484,6 +1568,8 @@ export default function Home() {
                     }
                   } catch (e) {
                     console.log("Native share cancelled or failed:", e);
+                  } finally {
+                    handleReturnToTop();
                   }
                 }}
                 className="w-full bg-[#10b981] hover:bg-[#059669] text-white font-extrabold py-3.5 px-4 rounded-xl flex items-center justify-center space-x-2 transition shadow-lg text-sm"
@@ -1494,17 +1580,26 @@ export default function Home() {
 
               <button
                 onClick={() => {
+                  shareTriggeredRef.current = true;
                   window.open(preparedShareData.whatsappUrl, "_blank");
+                  setTimeout(() => handleReturnToTop(), 350);
                 }}
                 className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-extrabold py-3 px-4 rounded-xl flex items-center justify-center space-x-2 transition text-xs"
               >
                 <MessageCircle className="h-4 w-4 text-green-400 shrink-0" />
                 <span>Open WhatsApp Text Link</span>
               </button>
+
+              <button
+                onClick={handleReturnToTop}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 font-bold py-2.5 px-4 rounded-xl transition text-xs"
+              >
+                {lang === "zh" ? "完成並返回頁首" : "Done — Return to Top of Page"}
+              </button>
             </div>
 
             <p className="text-[11px] text-slate-400 text-center leading-snug">
-              Tip: Tap "Share Video File" above to open WhatsApp directly with the video attached!
+              Tip: After sharing, this window closes automatically and returns you to the top of GreetingAI Studio.
             </p>
           </div>
         </div>
@@ -1936,13 +2031,13 @@ export default function Home() {
                   : "aspect-video w-full border-slate-800"
               }`}>
                 
-                {/* V2 Live PiP Status Pill (Non-blocking top-right corner) */}
+                {/* V2 Live PiP Status Pill (Compact for mobile so it doesn't crowd controls) */}
                 {activeCard?.pipConfig && attachedMedia && !isGenerating && (
-                    <div className="absolute top-4 right-4 z-30 pointer-events-none">
-                         <div className="bg-fuchsia-600/80 px-3 py-1.5 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1.5 shadow-lg">
-                             <Sparkles className="h-3.5 w-3.5 text-yellow-200 animate-pulse" />
-                             <span className="text-[11px] font-bold text-white uppercase tracking-wider">
-                               {isDownloading || isSharing ? `Recording PiP (${downloadProgress}%)` : "Live PiP Preview"}
+                    <div className="absolute top-4 right-3 z-30 pointer-events-none">
+                         <div className="bg-fuchsia-600/80 px-2.5 py-1 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1 shadow-lg">
+                             <Sparkles className="h-3 w-3 text-yellow-200 animate-pulse shrink-0" />
+                             <span className="text-[10px] font-bold text-white uppercase tracking-wider">
+                               {isDownloading || isSharing ? `Recording (${downloadProgress}%)` : "Live PiP"}
                              </span>
                          </div>
                     </div>
@@ -1986,20 +2081,20 @@ export default function Home() {
                           />
                         )}
 
-                        <div className="absolute top-4 left-4 flex items-center space-x-2 z-30 pointer-events-auto">
+                        <div className="absolute top-4 left-3 flex items-center space-x-2 z-30 pointer-events-auto">
                             <button
                             onClick={toggleVideoPlayback}
-                            className="bg-black/70 hover:bg-black/90 text-white p-3 rounded-full backdrop-blur transition border border-white/30"
+                            className="bg-black/70 hover:bg-black/90 text-white p-2.5 sm:p-3 rounded-full backdrop-blur transition border border-white/30"
                             title={isVideoPlaying ? "Pause Video" : "Play Video"}
                             >
-                            {isVideoPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+                            {isVideoPlaying ? <Pause className="h-4 w-4 sm:h-5 sm:w-5" /> : <Play className="h-4 w-4 sm:h-5 sm:w-5" />}
                             </button>
                             <button
                             onClick={() => setIsMuted(!isMuted)}
-                            className="bg-black/70 hover:bg-black/90 text-white p-3 rounded-full backdrop-blur transition border border-white/30"
+                            className="bg-black/70 hover:bg-black/90 text-white p-2.5 sm:p-3 rounded-full backdrop-blur transition border border-white/30"
                             title={isMuted ? "Unmute Sound" : "Mute Sound"}
                             >
-                            {isMuted ? <VolumeX className="h-5 w-5 text-rose-400" /> : <Volume2 className="h-5 w-5 text-emerald-400" />}
+                            {isMuted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5 text-rose-400" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400" />}
                             </button>
                         </div>
                     </div>
