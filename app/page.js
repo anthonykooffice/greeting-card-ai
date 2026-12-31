@@ -368,7 +368,19 @@ const FESTIVE_DATA = {
         zhTitle: "星光快車 2027 (V2 畫中畫)",
         url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_1.mp4`,
         fallback: createPlaceholder("Starlight Express 2027", "%23991b1b"),
-        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752, preserveForegroundY: 840, fgKeyMode: "neutral", fgStartTime: 11.8 }
+        pipConfig: {
+          revealTime: 9.0,
+          endTime: 14.0,
+          shape: "oval",
+          x: 259,
+          y: 580,
+          width: 566,
+          height: 765,
+          endRect: { x: 267, y: 590, width: 550, height: 741 },
+          preserveForegroundY: 840,
+          fgKeyMode: "neutral",
+          fgStartTime: 11.8
+        }
       },
       {
         id: "ny_v2_2",
@@ -571,9 +583,60 @@ const TRANSLATIONS = {
   }
 };
 
+// Reusable 1D separable morphological helpers (zero per-frame heap allocation)
+const morphDilate = (src, tmp, dst, w, h, rad) => {
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let cnt = 0;
+    const initEnd = rad + 1 < w ? rad + 1 : w;
+    for (let x = 0; x < initEnd; x++) cnt += src[row + x];
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = cnt > 0 ? 1 : 0;
+      if (x + rad + 1 < w) cnt += src[row + x + rad + 1];
+      if (x - rad >= 0) cnt -= src[row + x - rad];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let cnt = 0;
+    const initEnd = rad + 1 < h ? rad + 1 : h;
+    for (let y = 0; y < initEnd; y++) cnt += tmp[y * w + x];
+    for (let y = 0; y < h; y++) {
+      dst[y * w + x] = cnt > 0 ? 1 : 0;
+      if (y + rad + 1 < h) cnt += tmp[(y + rad + 1) * w + x];
+      if (y - rad >= 0) cnt -= tmp[(y - rad) * w + x];
+    }
+  }
+};
+
+const morphErode = (src, tmp, dst, w, h, rad) => {
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let cnt = 0, win = 0;
+    const initEnd = rad + 1 < w ? rad + 1 : w;
+    for (let x = 0; x < initEnd; x++) { cnt += src[row + x]; win++; }
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = cnt === win ? 1 : 0;
+      if (x + rad + 1 < w) { cnt += src[row + x + rad + 1]; win++; }
+      if (x - rad >= 0) { cnt -= src[row + x - rad]; win--; }
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let cnt = 0, win = 0;
+    const initEnd = rad + 1 < h ? rad + 1 : h;
+    for (let y = 0; y < initEnd; y++) { cnt += tmp[y * w + x]; win++; }
+    for (let y = 0; y < h; y++) {
+      dst[y * w + x] = cnt === win ? 1 : 0;
+      if (y + rad + 1 < h) { cnt += tmp[(y + rad + 1) * w + x]; win++; }
+      if (y - rad >= 0) { cnt -= tmp[(y - rad) * w + x]; win--; }
+    }
+  }
+};
+
 const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, activeStyleObj, userMediaRef) => {
   const w = canvas.width;
   const h = canvas.height;
+  const scaleX = w / 1080;
+  const scaleY = h / 1920;
 
   ctx.save();
   // Apply visual style filter only if it's V1
@@ -599,147 +662,144 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
       const isImageReady = userMedia.tagName === 'IMG' && userMedia.complete;
 
       if (isVideoReady || isImageReady) {
-        // Optional foreground preservation for flying stars (video_1) or lower props (video_9)
+        // Smooth zoom-out tracking if template defines endRect + endTime (e.g. video_1)
+        let rawX = pip.x;
+        let rawY = pip.y;
+        let rawW = pip.width;
+        let rawH = pip.height;
+        if (pip.endRect && pip.endTime && pip.endTime > pip.revealTime) {
+          const prog = Math.min(1, Math.max(0, (video.currentTime - pip.revealTime) / (pip.endTime - pip.revealTime)));
+          rawX = pip.x + (pip.endRect.x - pip.x) * prog;
+          rawY = pip.y + (pip.endRect.y - pip.y) * prog;
+          rawW = pip.width + (pip.endRect.width - pip.width) * prog;
+          rawH = pip.height + (pip.endRect.height - pip.height) * prog;
+        }
+
+        const pipX = rawX * scaleX;
+        const pipY = rawY * scaleY;
+        const pipW = rawW * scaleX;
+        const pipH = rawH * scaleY;
+
+        // Foreground preservation read directly from `video` (zero main-canvas GPU stall) & cached per base video timestamp
         let fgCanvas = null;
-        let fgY = 0;
+        let fgDrawY = 0;
         let fgDrawH = 0;
         const fgStart = pip.fgStartTime ?? pip.revealTime;
         if (
           pip.preserveForegroundY &&
-          pip.preserveForegroundY < pip.y + pip.height &&
+          pip.preserveForegroundY < rawY + rawH &&
           video.currentTime >= fgStart &&
+          video.videoWidth > 0 &&
+          video.videoHeight > 0 &&
           typeof document !== "undefined"
         ) {
           try {
-            fgY = Math.max(pip.y, pip.preserveForegroundY);
-            fgDrawH = (pip.y + pip.height) - fgY;
+            const rawFgY = Math.max(rawY, pip.preserveForegroundY);
+            const rawFgH = (rawY + rawH) - rawFgY;
+            fgDrawY = rawFgY * scaleY;
+            fgDrawH = rawFgH * scaleY;
+
             const fgScale = pip.fgKeyMode === "neutral" ? 0.5 : 1;
-            const fgW = Math.max(1, Math.round(pip.width * fgScale));
-            const fgH = Math.max(1, Math.round(fgDrawH * fgScale));
+            const fgW = Math.max(1, Math.round(rawW * fgScale));
+            const fgH = Math.max(1, Math.round(rawFgH * fgScale));
+
             if (fgH > 0 && fgW > 0) {
               fgCanvas = window._pipFgCanvas || document.createElement("canvas");
               window._pipFgCanvas = fgCanvas;
-              if (fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
-                fgCanvas.width = fgW;
-                fgCanvas.height = fgH;
-              }
-              const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
-              fgCtx.clearRect(0, 0, fgW, fgH);
-              fgCtx.drawImage(canvas, pip.x, fgY, pip.width, fgDrawH, 0, 0, fgW, fgH);
-              const imgData = fgCtx.getImageData(0, 0, fgW, fgH);
-              const d = imgData.data;
 
-              if (pip.fgKeyMode === "neutral") {
-                // Half-res warm-glow-safe star mask (4x faster on mobile; rejects cream glow)
-                const total = fgW * fgH;
-                if (!window._pipMaskA || window._pipMaskA.length !== total) {
-                  window._pipMaskA = new Uint8Array(total);
-                  window._pipMaskB = new Uint8Array(total);
+              const cacheKey = `${video.currentSrc || card.url}|${video.currentTime.toFixed(3)}|${fgW}x${fgH}|${Math.round(rawX)}_${Math.round(rawFgY)}`;
+              if (window._pipFgCacheKey !== cacheKey || fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
+                if (fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
+                  fgCanvas.width = fgW;
+                  fgCanvas.height = fgH;
                 }
-                const maskA = window._pipMaskA;
-                const maskB = window._pipMaskB;
-                const cxRel = fgW / 2;
-                const cyRel = ((pip.y + pip.height / 2) - fgY) * fgScale;
-                const rx = (pip.width / 2) * fgScale;
-                const ry = (pip.height / 2) * fgScale;
-                const isOval = pip.shape === "oval";
+                const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
+                fgCtx.clearRect(0, 0, fgW, fgH);
 
-                for (let y = 0; y < fgH; y++) {
-                  const dyNorm = isOval ? (y - cyRel) / ry : 0;
-                  const dy2 = dyNorm * dyNorm;
-                  const row = y * fgW;
-                  for (let x = 0; x < fgW; x++) {
-                    const idx = row + x;
-                    if (isOval) {
-                      const dxNorm = (x - cxRel) / rx;
-                      if (dxNorm * dxNorm + dy2 > 1.0) {
-                        maskA[idx] = 0;
-                        continue;
+                // Read directly from decoded source video frame (avoids GPU->CPU stall on display canvas)
+                const vw = video.videoWidth;
+                const vh = video.videoHeight;
+                const srcX = (rawX / 1080) * vw;
+                const srcY = (rawFgY / 1920) * vh;
+                const srcW = (rawW / 1080) * vw;
+                const srcH = (rawFgH / 1920) * vh;
+                fgCtx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, fgW, fgH);
+
+                const imgData = fgCtx.getImageData(0, 0, fgW, fgH);
+                const d = imgData.data;
+
+                if (pip.fgKeyMode === "neutral") {
+                  const total = fgW * fgH;
+                  if (!window._pipMaskA || window._pipMaskA.length !== total) {
+                    window._pipMaskA = new Uint8Array(total);
+                    window._pipMaskB = new Uint8Array(total);
+                  }
+                  const maskA = window._pipMaskA;
+                  const maskB = window._pipMaskB;
+                  const cxRel = fgW / 2;
+                  const cyRel = ((rawY + rawH / 2) - rawFgY) * fgScale;
+                  const rx = (rawW / 2) * fgScale;
+                  const ry = (rawH / 2) * fgScale;
+                  const isOval = pip.shape === "oval";
+
+                  for (let y = 0; y < fgH; y++) {
+                    const dyNorm = isOval ? (y - cyRel) / ry : 0;
+                    const dy2 = dyNorm * dyNorm;
+                    const row = y * fgW;
+                    for (let x = 0; x < fgW; x++) {
+                      const idx = row + x;
+                      if (isOval) {
+                        const dxNorm = (x - cxRel) / rx;
+                        if (dxNorm * dxNorm + dy2 > 1.0) {
+                          maskA[idx] = 0;
+                          continue;
+                        }
                       }
+                      const p = idx * 4;
+                      const r = d[p], g = d[p + 1], b = d[p + 2];
+                      const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                      const sat = mx - mn;
+                      maskA[idx] = (mn < 150 || (mn > 222 && sat < 32) || sat > 64) ? 1 : 0;
                     }
-                    const p = idx * 4;
-                    const r = d[p], g = d[p + 1], b = d[p + 2];
+                  }
+
+                  // 5x5 close fills mid-silver star facets; 3x3 open strips 1px edge shimmer
+                  morphDilate(maskA, maskB, maskA, fgW, fgH, 2);
+                  morphErode(maskA, maskB, maskA, fgW, fgH, 2);
+                  morphErode(maskA, maskB, maskA, fgW, fgH, 1);
+                  morphDilate(maskA, maskB, maskA, fgW, fgH, 1);
+
+                  for (let y = 0; y < fgH; y++) {
+                    const dyNorm = isOval ? (y - cyRel) / ry : 0;
+                    const dy2 = dyNorm * dyNorm;
+                    const row = y * fgW;
+                    for (let x = 0; x < fgW; x++) {
+                      const idx = row + x;
+                      let keep = maskA[idx] === 1;
+                      if (keep && isOval) {
+                        const dxNorm = (x - cxRel) / rx;
+                        if (dxNorm * dxNorm + dy2 > 1.0) keep = false;
+                      }
+                      if (!keep) d[idx * 4 + 3] = 0;
+                    }
+                  }
+                } else {
+                  for (let i = 0; i < d.length; i += 4) {
+                    const r = d[i], g = d[i + 1], b = d[i + 2];
                     const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
                     const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
                     const sat = mx - mn;
-                    const isStarPixel = mn < 156 || (mn > 218 && sat < 35) || sat > 60;
-                    maskA[idx] = isStarPixel ? 1 : 0;
-                  }
-                }
-
-                // Compact 5x5 closing at half-res (fills mid-silver facets without square blocks)
-                const rad = 2;
-                for (let y = 0; y < fgH; y++) {
-                  const row = y * fgW;
-                  let cnt = 0;
-                  const initEnd = rad + 1 < fgW ? rad + 1 : fgW;
-                  for (let x = 0; x < initEnd; x++) cnt += maskA[row + x];
-                  for (let x = 0; x < fgW; x++) {
-                    maskB[row + x] = cnt > 0 ? 1 : 0;
-                    if (x + rad + 1 < fgW) cnt += maskA[row + x + rad + 1];
-                    if (x - rad >= 0) cnt -= maskA[row + x - rad];
-                  }
-                }
-                for (let x = 0; x < fgW; x++) {
-                  let cnt = 0;
-                  const initEnd = rad + 1 < fgH ? rad + 1 : fgH;
-                  for (let y = 0; y < initEnd; y++) cnt += maskB[y * fgW + x];
-                  for (let y = 0; y < fgH; y++) {
-                    maskA[y * fgW + x] = cnt > 0 ? 1 : 0;
-                    if (y + rad + 1 < fgH) cnt += maskB[(y + rad + 1) * fgW + x];
-                    if (y - rad >= 0) cnt -= maskB[(y - rad) * fgW + x];
-                  }
-                }
-                for (let y = 0; y < fgH; y++) {
-                  const row = y * fgW;
-                  let cnt = 0, win = 0;
-                  const initEnd = rad + 1 < fgW ? rad + 1 : fgW;
-                  for (let x = 0; x < initEnd; x++) { cnt += maskA[row + x]; win++; }
-                  for (let x = 0; x < fgW; x++) {
-                    maskB[row + x] = cnt === win ? 1 : 0;
-                    if (x + rad + 1 < fgW) { cnt += maskA[row + x + rad + 1]; win++; }
-                    if (x - rad >= 0) { cnt -= maskA[row + x - rad]; win--; }
-                  }
-                }
-                for (let x = 0; x < fgW; x++) {
-                  let cnt = 0, win = 0;
-                  const initEnd = rad + 1 < fgH ? rad + 1 : fgH;
-                  for (let y = 0; y < initEnd; y++) { cnt += maskB[y * fgW + x]; win++; }
-                  for (let y = 0; y < fgH; y++) {
-                    maskA[y * fgW + x] = cnt === win ? 1 : 0;
-                    if (y + rad + 1 < fgH) { cnt += maskB[(y + rad + 1) * fgW + x]; win++; }
-                    if (y - rad >= 0) { cnt -= maskB[(y - rad) * fgW + x]; win--; }
-                  }
-                }
-
-                for (let y = 0; y < fgH; y++) {
-                  const dyNorm = isOval ? (y - cyRel) / ry : 0;
-                  const dy2 = dyNorm * dyNorm;
-                  const row = y * fgW;
-                  for (let x = 0; x < fgW; x++) {
-                    const idx = row + x;
-                    let keep = maskA[idx] === 1;
-                    if (keep && isOval) {
-                      const dxNorm = (x - cxRel) / rx;
-                      if (dxNorm * dxNorm + dy2 > 1.0) keep = false;
+                    if (mn > 195 && sat < 35) {
+                      d[i + 3] = 0;
+                    } else if (mn > 180 && sat < 48) {
+                      d[i + 3] = 90;
                     }
-                    if (!keep) d[idx * 4 + 3] = 0;
                   }
                 }
-              } else {
-                for (let i = 0; i < d.length; i += 4) {
-                  const r = d[i], g = d[i + 1], b = d[i + 2];
-                  const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                  const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                  const sat = mx - mn;
-                  if (mn > 195 && sat < 35) {
-                    d[i + 3] = 0;
-                  } else if (mn > 180 && sat < 48) {
-                    d[i + 3] = 90;
-                  }
-                }
+                fgCtx.putImageData(imgData, 0, 0);
+                window._pipFgCacheKey = cacheKey;
               }
-              fgCtx.putImageData(imgData, 0, 0);
             }
           } catch (e) {
             fgCanvas = null;
@@ -750,23 +810,23 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         ctx.beginPath();
         
         if (pip.shape === 'rect') {
-          ctx.rect(pip.x, pip.y, pip.width, pip.height);
+          ctx.rect(pipX, pipY, pipW, pipH);
         } else if (pip.shape === 'oval') {
           ctx.ellipse(
-            pip.x + pip.width / 2,
-            pip.y + pip.height / 2,
-            pip.width / 2,
-            pip.height / 2,
+            pipX + pipW / 2,
+            pipY + pipH / 2,
+            pipW / 2,
+            pipH / 2,
             0, 0, 2 * Math.PI
           );
         } else if (pip.shape === 'heart') {
-          const topX = pip.x + pip.width / 2;
-          const topY = pip.y + pip.height * 0.3;
-          ctx.moveTo(pip.x, topY);
-          ctx.bezierCurveTo(pip.x, pip.y, topX, pip.y, topX, topY);
-          ctx.bezierCurveTo(topX, pip.y, pip.x + pip.width, pip.y, pip.x + pip.width, topY);
-          ctx.bezierCurveTo(pip.x + pip.width, pip.y + pip.height * 0.6, topX, pip.y + pip.height * 0.9, topX, pip.y + pip.height);
-          ctx.bezierCurveTo(topX, pip.y + pip.height * 0.9, pip.x, pip.y + pip.height * 0.6, pip.x, topY);
+          const topX = pipX + pipW / 2;
+          const topY = pipY + pipH * 0.3;
+          ctx.moveTo(pipX, topY);
+          ctx.bezierCurveTo(pipX, pipY, topX, pipY, topX, topY);
+          ctx.bezierCurveTo(topX, pipY, pipX + pipW, pipY, pipX + pipW, topY);
+          ctx.bezierCurveTo(pipX + pipW, pipY + pipH * 0.6, topX, pipY + pipH * 0.9, topX, pipY + pipH);
+          ctx.bezierCurveTo(topX, pipY + pipH * 0.9, pipX, pipY + pipH * 0.6, pipX, topY);
         }
         
         ctx.clip(); 
@@ -775,15 +835,15 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         const mediaH = userMedia.videoHeight || userMedia.naturalHeight || userMedia.height;
         
         if (mediaW && mediaH) {
-          const scale = Math.max(pip.width / mediaW, pip.height / mediaH);
+          const scale = Math.max(pipW / mediaW, pipH / mediaH);
           const drawW = mediaW * scale;
           const drawH = mediaH * scale;
-          const offsetX = pip.x + (pip.width - drawW) / 2;
-          const offsetY = pip.y + (pip.height - drawH) / 2;
+          const offsetX = pipX + (pipW - drawW) / 2;
+          const offsetY = pipY + (pipH - drawH) / 2;
           
           ctx.drawImage(userMedia, offsetX, offsetY, drawW, drawH);
         } else {
-          ctx.drawImage(userMedia, pip.x, pip.y, pip.width, pip.height);
+          ctx.drawImage(userMedia, pipX, pipY, pipW, pipH);
         }
         
         ctx.restore();
@@ -792,7 +852,7 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgDrawH);
+          ctx.drawImage(fgCanvas, pipX, fgDrawY, pipW, fgDrawH);
           ctx.restore();
         }
       }
@@ -835,15 +895,15 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
     ctx.font = `italic bold ${toFontSize}px ${fontFamily}`;
     ctx.fillStyle = activeTextColor;
     ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-    ctx.shadowBlur = 5;
+    ctx.shadowBlur = Math.max(2.5, 5 * scaleX);
     ctx.fillText(`To: ${card.to}`, centerX, contentCenterY - msgFontSize * 1.45, maxTextWidth);
   }
 
   ctx.font = `bold ${msgFontSize}px ${fontFamily}`;
   ctx.fillStyle = activeTextColor;
   ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-  ctx.shadowBlur = 6;
-  ctx.lineWidth = 2.5;
+  ctx.shadowBlur = Math.max(3, 6 * scaleX);
+  ctx.lineWidth = Math.max(1.25, 2.5 * scaleX);
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
 
   const words = card.text ? card.text.split(" ") : ["Happy", "New", "Year!"];
@@ -875,7 +935,7 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
     ctx.font = `bold ${fromFontSize}px ${fontFamily}`;
     ctx.fillStyle = activeTextColor;
     ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-    ctx.shadowBlur = 5;
+    ctx.shadowBlur = Math.max(2.5, 5 * scaleX);
     ctx.fillText(`— ${card.from}`, centerX, contentCenterY + msgFontSize * 1.45, maxTextWidth);
   }
 };
@@ -971,7 +1031,7 @@ export default function Home() {
     };
   }, []);
 
-  // LIVE V2 PIP CANVAS PREVIEW LOOP (Frame-deduplicated so 120Hz phones stay smooth without jitter)
+  // LIVE V2 PIP CANVAS PREVIEW LOOP (Frame-deduplicated + lightweight 540x960 preview)
   useEffect(() => {
     let animationFrameId;
     let lastBaseTime = -1;
@@ -1813,7 +1873,7 @@ export default function Home() {
 
               {hasV2Templates && (
                 <>
-                    {/* V2 PIP MAGIC SECTOR INJECTION */}
+                    {/* V2 PIP MAGIC SECTOR INJECTION (Static frame thumbnails save mobile hardware decoders) */}
                     <div className="mb-5 bg-gradient-to-r from-fuchsia-950 to-indigo-950 p-3 sm:p-4 rounded-xl border border-fuchsia-500/30 min-w-0 w-full overflow-hidden">
                         <label className="text-xs sm:text-sm font-bold text-fuchsia-300 mb-3 flex items-center space-x-2 min-w-0">
                             <Sparkles className="h-4 w-4 shrink-0" />
@@ -1832,13 +1892,12 @@ export default function Home() {
                                     }`}
                                 >
                                     <video 
-                                    src={preset.url} 
-                                    autoPlay 
+                                    src={`${preset.url}#t=1.5`} 
                                     muted 
-                                    loop
                                     playsInline 
+                                    preload="metadata"
                                     crossOrigin="anonymous" 
-                                    className="w-full h-full object-cover" 
+                                    className="w-full h-full object-cover pointer-events-none" 
                                     />
                                 </button>
                                 ))}
@@ -1856,13 +1915,12 @@ export default function Home() {
                                         }`}
                                     >
                                         <video 
-                                        src={preset.url} 
-                                        autoPlay 
+                                        src={`${preset.url}#t=1.5`} 
                                         muted 
-                                        loop
                                         playsInline 
+                                        preload="metadata"
                                         crossOrigin="anonymous" 
-                                        className="w-full h-full object-cover" 
+                                        className="w-full h-full object-cover pointer-events-none" 
                                         />
                                     </button>
                                     ))}
@@ -1878,13 +1936,12 @@ export default function Home() {
                                         }`}
                                     >
                                         <video 
-                                        src={preset.url} 
-                                        autoPlay 
+                                        src={`${preset.url}#t=1.5`} 
                                         muted 
-                                        loop
                                         playsInline 
+                                        preload="metadata"
                                         crossOrigin="anonymous" 
-                                        className="w-full h-full object-cover" 
+                                        className="w-full h-full object-cover pointer-events-none" 
                                         />
                                     </button>
                                     ))}
@@ -1943,13 +2000,12 @@ export default function Home() {
                     }`}
                   >
                     <video 
-                      src={preset.url} 
-                      autoPlay 
+                      src={`${preset.url}#t=1.0`} 
                       muted 
-                      loop
                       playsInline 
+                      preload="metadata"
                       crossOrigin="anonymous" 
-                      className="w-full h-full object-cover" 
+                      className="w-full h-full object-cover pointer-events-none" 
                     />
                   </button>
                 ))}
@@ -2176,16 +2232,19 @@ export default function Home() {
                               setIsVideoPlaying(true);
                             }}
                             style={{ filter: (!activeCard.isV2 && activeStyleObj) ? activeStyleObj.cssFilter : "none" }}
-                            className={`w-full h-full object-cover transition-all duration-500 ${
-                            (!activeCard.isV2 && activeCard.style === "Motion5s") ? "ai-motion-video" : ""
+                            className={`w-full h-full object-cover ${
+                              activeCard?.pipConfig
+                                ? "opacity-[0.001]"
+                                : `transition-all duration-500 ${activeCard.style === "Motion5s" ? "ai-motion-video" : ""}`
                             }`} 
                         />
 
+                        {/* Lightweight 540x960 live preview canvas (export uses dedicated 1080x1920 HD canvas) */}
                         {activeCard?.pipConfig && (
                           <canvas
                             ref={canvasRef}
-                            width={1080}
-                            height={1920}
+                            width={540}
+                            height={960}
                             className="absolute inset-0 w-full h-full object-cover z-10 pointer-events-none"
                           />
                         )}
@@ -2296,7 +2355,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* MINI TV TRAYS */}
+            {/* MINI TV TRAYS (Static frame thumbnails to preserve decoder budget) */}
             <div className="space-y-3 pt-2 min-w-0 w-full">
               <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300 break-words">{t.recentTitle}</h3>
               <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0">
@@ -2317,14 +2376,12 @@ export default function Home() {
                       {card ? (
                         <div className="relative w-full h-full">
                             <video 
-                              src={card.url} 
-                              autoPlay 
+                              src={`${card.url}#t=1.5`} 
                               muted 
                               playsInline 
-                              loop
+                              preload="metadata"
                               crossOrigin="anonymous" 
-                              onLoadedData={(e) => e.currentTarget.play()} 
-                              className="w-full h-full object-cover" 
+                              className="w-full h-full object-cover pointer-events-none" 
                             />
                           <div className="absolute inset-0 bg-black/60 flex flex-col justify-end p-1.5">
                             <p className="text-[10px] font-bold text-amber-300 truncate text-center leading-tight">
