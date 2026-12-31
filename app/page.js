@@ -368,19 +368,7 @@ const FESTIVE_DATA = {
         zhTitle: "星光快車 2027 (V2 畫中畫)",
         url: `${MEDIA_BASE_URL}/assets/v2-vertical/Happy-New-Year/video_1.mp4`,
         fallback: createPlaceholder("Starlight Express 2027", "%23991b1b"),
-        pipConfig: {
-          revealTime: 9.0,
-          endTime: 14.0,
-          shape: "oval",
-          x: 259,
-          y: 580,
-          width: 566,
-          height: 765,
-          endRect: { x: 267, y: 590, width: 550, height: 741 },
-          preserveForegroundY: 840,
-          fgKeyMode: "neutral",
-          fgStartTime: 11.8
-        }
+        pipConfig: { revealTime: 9.0, shape: "oval", x: 263, y: 588, width: 560, height: 752 }
       },
       {
         id: "ny_v2_2",
@@ -583,60 +571,9 @@ const TRANSLATIONS = {
   }
 };
 
-// Reusable 1D separable morphological helpers (zero per-frame heap allocation)
-const morphDilate = (src, tmp, dst, w, h, rad) => {
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    let cnt = 0;
-    const initEnd = rad + 1 < w ? rad + 1 : w;
-    for (let x = 0; x < initEnd; x++) cnt += src[row + x];
-    for (let x = 0; x < w; x++) {
-      tmp[row + x] = cnt > 0 ? 1 : 0;
-      if (x + rad + 1 < w) cnt += src[row + x + rad + 1];
-      if (x - rad >= 0) cnt -= src[row + x - rad];
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    let cnt = 0;
-    const initEnd = rad + 1 < h ? rad + 1 : h;
-    for (let y = 0; y < initEnd; y++) cnt += tmp[y * w + x];
-    for (let y = 0; y < h; y++) {
-      dst[y * w + x] = cnt > 0 ? 1 : 0;
-      if (y + rad + 1 < h) cnt += tmp[(y + rad + 1) * w + x];
-      if (y - rad >= 0) cnt -= tmp[(y - rad) * w + x];
-    }
-  }
-};
-
-const morphErode = (src, tmp, dst, w, h, rad) => {
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    let cnt = 0, win = 0;
-    const initEnd = rad + 1 < w ? rad + 1 : w;
-    for (let x = 0; x < initEnd; x++) { cnt += src[row + x]; win++; }
-    for (let x = 0; x < w; x++) {
-      tmp[row + x] = cnt === win ? 1 : 0;
-      if (x + rad + 1 < w) { cnt += src[row + x + rad + 1]; win++; }
-      if (x - rad >= 0) { cnt -= src[row + x - rad]; win--; }
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    let cnt = 0, win = 0;
-    const initEnd = rad + 1 < h ? rad + 1 : h;
-    for (let y = 0; y < initEnd; y++) { cnt += tmp[y * w + x]; win++; }
-    for (let y = 0; y < h; y++) {
-      dst[y * w + x] = cnt === win ? 1 : 0;
-      if (y + rad + 1 < h) { cnt += tmp[(y + rad + 1) * w + x]; win++; }
-      if (y - rad >= 0) { cnt -= tmp[(y - rad) * w + x]; win--; }
-    }
-  }
-};
-
 const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, activeStyleObj, userMediaRef) => {
   const w = canvas.width;
   const h = canvas.height;
-  const scaleX = w / 1080;
-  const scaleY = h / 1920;
 
   ctx.save();
   // Apply visual style filter only if it's V1
@@ -662,144 +599,38 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
       const isImageReady = userMedia.tagName === 'IMG' && userMedia.complete;
 
       if (isVideoReady || isImageReady) {
-        // Smooth zoom-out tracking if template defines endRect + endTime (e.g. video_1)
-        let rawX = pip.x;
-        let rawY = pip.y;
-        let rawW = pip.width;
-        let rawH = pip.height;
-        if (pip.endRect && pip.endTime && pip.endTime > pip.revealTime) {
-          const prog = Math.min(1, Math.max(0, (video.currentTime - pip.revealTime) / (pip.endTime - pip.revealTime)));
-          rawX = pip.x + (pip.endRect.x - pip.x) * prog;
-          rawY = pip.y + (pip.endRect.y - pip.y) * prog;
-          rawW = pip.width + (pip.endRect.width - pip.width) * prog;
-          rawH = pip.height + (pip.endRect.height - pip.height) * prog;
-        }
-
-        const pipX = rawX * scaleX;
-        const pipY = rawY * scaleY;
-        const pipW = rawW * scaleX;
-        const pipH = rawH * scaleY;
-
-        // Foreground preservation read directly from `video` (zero main-canvas GPU stall) & cached per base video timestamp
+        // Optional foreground preservation for lower props (e.g., gift box & champagne glass in video_9)
         let fgCanvas = null;
-        let fgDrawY = 0;
-        let fgDrawH = 0;
-        const fgStart = pip.fgStartTime ?? pip.revealTime;
-        if (
-          pip.preserveForegroundY &&
-          pip.preserveForegroundY < rawY + rawH &&
-          video.currentTime >= fgStart &&
-          video.videoWidth > 0 &&
-          video.videoHeight > 0 &&
-          typeof document !== "undefined"
-        ) {
+        let fgY = 0;
+        let fgH = 0;
+        if (pip.preserveForegroundY && pip.preserveForegroundY < pip.y + pip.height && typeof document !== "undefined") {
           try {
-            const rawFgY = Math.max(rawY, pip.preserveForegroundY);
-            const rawFgH = (rawY + rawH) - rawFgY;
-            fgDrawY = rawFgY * scaleY;
-            fgDrawH = rawFgH * scaleY;
-
-            const fgScale = pip.fgKeyMode === "neutral" ? 0.5 : 1;
-            const fgW = Math.max(1, Math.round(rawW * fgScale));
-            const fgH = Math.max(1, Math.round(rawFgH * fgScale));
-
-            if (fgH > 0 && fgW > 0) {
+            fgY = Math.max(pip.y, pip.preserveForegroundY);
+            fgH = (pip.y + pip.height) - fgY;
+            if (fgH > 0) {
               fgCanvas = window._pipFgCanvas || document.createElement("canvas");
               window._pipFgCanvas = fgCanvas;
-
-              const cacheKey = `${video.currentSrc || card.url}|${video.currentTime.toFixed(3)}|${fgW}x${fgH}|${Math.round(rawX)}_${Math.round(rawFgY)}`;
-              if (window._pipFgCacheKey !== cacheKey || fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
-                if (fgCanvas.width !== fgW || fgCanvas.height !== fgH) {
-                  fgCanvas.width = fgW;
-                  fgCanvas.height = fgH;
-                }
-                const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
-                fgCtx.clearRect(0, 0, fgW, fgH);
-
-                // Read directly from decoded source video frame (avoids GPU->CPU stall on display canvas)
-                const vw = video.videoWidth;
-                const vh = video.videoHeight;
-                const srcX = (rawX / 1080) * vw;
-                const srcY = (rawFgY / 1920) * vh;
-                const srcW = (rawW / 1080) * vw;
-                const srcH = (rawFgH / 1920) * vh;
-                fgCtx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, fgW, fgH);
-
-                const imgData = fgCtx.getImageData(0, 0, fgW, fgH);
-                const d = imgData.data;
-
-                if (pip.fgKeyMode === "neutral") {
-                  const total = fgW * fgH;
-                  if (!window._pipMaskA || window._pipMaskA.length !== total) {
-                    window._pipMaskA = new Uint8Array(total);
-                    window._pipMaskB = new Uint8Array(total);
-                  }
-                  const maskA = window._pipMaskA;
-                  const maskB = window._pipMaskB;
-                  const cxRel = fgW / 2;
-                  const cyRel = ((rawY + rawH / 2) - rawFgY) * fgScale;
-                  const rx = (rawW / 2) * fgScale;
-                  const ry = (rawH / 2) * fgScale;
-                  const isOval = pip.shape === "oval";
-
-                  for (let y = 0; y < fgH; y++) {
-                    const dyNorm = isOval ? (y - cyRel) / ry : 0;
-                    const dy2 = dyNorm * dyNorm;
-                    const row = y * fgW;
-                    for (let x = 0; x < fgW; x++) {
-                      const idx = row + x;
-                      if (isOval) {
-                        const dxNorm = (x - cxRel) / rx;
-                        if (dxNorm * dxNorm + dy2 > 1.0) {
-                          maskA[idx] = 0;
-                          continue;
-                        }
-                      }
-                      const p = idx * 4;
-                      const r = d[p], g = d[p + 1], b = d[p + 2];
-                      const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                      const sat = mx - mn;
-                      maskA[idx] = (mn < 150 || (mn > 222 && sat < 32) || sat > 64) ? 1 : 0;
-                    }
-                  }
-
-                  // 5x5 close fills mid-silver star facets; 3x3 open strips 1px edge shimmer
-                  morphDilate(maskA, maskB, maskA, fgW, fgH, 2);
-                  morphErode(maskA, maskB, maskA, fgW, fgH, 2);
-                  morphErode(maskA, maskB, maskA, fgW, fgH, 1);
-                  morphDilate(maskA, maskB, maskA, fgW, fgH, 1);
-
-                  for (let y = 0; y < fgH; y++) {
-                    const dyNorm = isOval ? (y - cyRel) / ry : 0;
-                    const dy2 = dyNorm * dyNorm;
-                    const row = y * fgW;
-                    for (let x = 0; x < fgW; x++) {
-                      const idx = row + x;
-                      let keep = maskA[idx] === 1;
-                      if (keep && isOval) {
-                        const dxNorm = (x - cxRel) / rx;
-                        if (dxNorm * dxNorm + dy2 > 1.0) keep = false;
-                      }
-                      if (!keep) d[idx * 4 + 3] = 0;
-                    }
-                  }
-                } else {
-                  for (let i = 0; i < d.length; i += 4) {
-                    const r = d[i], g = d[i + 1], b = d[i + 2];
-                    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                    const sat = mx - mn;
-                    if (mn > 195 && sat < 35) {
-                      d[i + 3] = 0;
-                    } else if (mn > 180 && sat < 48) {
-                      d[i + 3] = 90;
-                    }
-                  }
-                }
-                fgCtx.putImageData(imgData, 0, 0);
-                window._pipFgCacheKey = cacheKey;
+              if (fgCanvas.width !== pip.width || fgCanvas.height !== fgH) {
+                fgCanvas.width = pip.width;
+                fgCanvas.height = fgH;
               }
+              const fgCtx = fgCanvas.getContext("2d", { willReadFrequently: true });
+              fgCtx.clearRect(0, 0, pip.width, fgH);
+              fgCtx.drawImage(canvas, pip.x, fgY, pip.width, fgH, 0, 0, pip.width, fgH);
+              const imgData = fgCtx.getImageData(0, 0, pip.width, fgH);
+              const d = imgData.data;
+              for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                const sat = mx - mn;
+                if (mn > 195 && sat < 35) {
+                  d[i + 3] = 0; // Key out hollow white portal pixels
+                } else if (mn > 180 && sat < 48) {
+                  d[i + 3] = 90; // Soft edge feather
+                }
+              }
+              fgCtx.putImageData(imgData, 0, 0);
             }
           } catch (e) {
             fgCanvas = null;
@@ -810,56 +641,55 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
         ctx.beginPath();
         
         if (pip.shape === 'rect') {
-          ctx.rect(pipX, pipY, pipW, pipH);
+          ctx.rect(pip.x, pip.y, pip.width, pip.height);
         } else if (pip.shape === 'oval') {
           ctx.ellipse(
-            pipX + pipW / 2,
-            pipY + pipH / 2,
-            pipW / 2,
-            pipH / 2,
+            pip.x + pip.width / 2,
+            pip.y + pip.height / 2,
+            pip.width / 2,
+            pip.height / 2,
             0, 0, 2 * Math.PI
           );
         } else if (pip.shape === 'heart') {
-          const topX = pipX + pipW / 2;
-          const topY = pipY + pipH * 0.3;
-          ctx.moveTo(pipX, topY);
-          ctx.bezierCurveTo(pipX, pipY, topX, pipY, topX, topY);
-          ctx.bezierCurveTo(topX, pipY, pipX + pipW, pipY, pipX + pipW, topY);
-          ctx.bezierCurveTo(pipX + pipW, pipY + pipH * 0.6, topX, pipY + pipH * 0.9, topX, pipY + pipH);
-          ctx.bezierCurveTo(topX, pipY + pipH * 0.9, pipX, pipY + pipH * 0.6, pipX, topY);
+          const topX = pip.x + pip.width / 2;
+          const topY = pip.y + pip.height * 0.3;
+          ctx.moveTo(pip.x, topY);
+          ctx.bezierCurveTo(pip.x, pip.y, topX, pip.y, topX, topY);
+          ctx.bezierCurveTo(topX, pip.y, pip.x + pip.width, pip.y, pip.x + pip.width, topY);
+          ctx.bezierCurveTo(pip.x + pip.width, pip.y + pip.height * 0.6, topX, pip.y + pip.height * 0.9, topX, pip.y + pip.height);
+          ctx.bezierCurveTo(topX, pip.y + pip.height * 0.9, pip.x, pip.y + pip.height * 0.6, pip.x, topY);
         }
         
         ctx.clip(); 
         
+        // SMART OBJECT-FIT: COVER LOGIC TO PREVENT OVER-SIZING/STRETCHING
         const mediaW = userMedia.videoWidth || userMedia.naturalWidth || userMedia.width;
         const mediaH = userMedia.videoHeight || userMedia.naturalHeight || userMedia.height;
         
         if (mediaW && mediaH) {
-          const scale = Math.max(pipW / mediaW, pipH / mediaH);
+          const scale = Math.max(pip.width / mediaW, pip.height / mediaH);
           const drawW = mediaW * scale;
           const drawH = mediaH * scale;
-          const offsetX = pipX + (pipW - drawW) / 2;
-          const offsetY = pipY + (pipH - drawH) / 2;
+          const offsetX = pip.x + (pip.width - drawW) / 2;
+          const offsetY = pip.y + (pip.height - drawH) / 2;
           
           ctx.drawImage(userMedia, offsetX, offsetY, drawW, drawH);
         } else {
-          ctx.drawImage(userMedia, pipX, pipY, pipW, pipH);
+          ctx.drawImage(userMedia, pip.x, pip.y, pip.width, pip.height);
         }
         
         ctx.restore();
 
+        // Re-overlay preserved foreground props (gift box & champagne glass) cleanly over the PiP media
         if (fgCanvas) {
-          ctx.save();
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(fgCanvas, pipX, fgDrawY, pipW, fgDrawH);
-          ctx.restore();
+          ctx.drawImage(fgCanvas, pip.x, fgY, pip.width, fgH);
         }
       }
     }
   }
 
   // 3. TEXT RENDERING LOGIC (Applies to BOTH V1 and V2)
+  // Reduced height from 30% to 18% and lowered opacity so animated characters are not blocked
   const overlayH = h * 0.18;
   const overlayY = h - overlayH;
   const grad = ctx.createLinearGradient(0, overlayY, 0, h);
@@ -895,15 +725,15 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
     ctx.font = `italic bold ${toFontSize}px ${fontFamily}`;
     ctx.fillStyle = activeTextColor;
     ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-    ctx.shadowBlur = Math.max(2.5, 5 * scaleX);
+    ctx.shadowBlur = 5;
     ctx.fillText(`To: ${card.to}`, centerX, contentCenterY - msgFontSize * 1.45, maxTextWidth);
   }
 
   ctx.font = `bold ${msgFontSize}px ${fontFamily}`;
   ctx.fillStyle = activeTextColor;
   ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-  ctx.shadowBlur = Math.max(3, 6 * scaleX);
-  ctx.lineWidth = Math.max(1.25, 2.5 * scaleX);
+  ctx.shadowBlur = 6;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
 
   const words = card.text ? card.text.split(" ") : ["Happy", "New", "Year!"];
@@ -935,7 +765,7 @@ const drawCanvasFrame = (ctx, canvas, video, card, selectedFont, textColor, acti
     ctx.font = `bold ${fromFontSize}px ${fontFamily}`;
     ctx.fillStyle = activeTextColor;
     ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-    ctx.shadowBlur = Math.max(2.5, 5 * scaleX);
+    ctx.shadowBlur = 5;
     ctx.fillText(`— ${card.from}`, centerX, contentCenterY + msgFontSize * 1.45, maxTextWidth);
   }
 };
@@ -1002,6 +832,7 @@ export default function Home() {
   const videoRef = useRef(null);
   const requestRef = useRef();
 
+  // Close Share Modal and return cleanly to the top of the home page
   const handleReturnToTop = () => {
     shareTriggeredRef.current = false;
     setShareModalOpen(false);
@@ -1012,6 +843,7 @@ export default function Home() {
     }
   };
 
+  // Auto-close Share Modal & return to top when user returns to browser after sharing in WhatsApp/WeChat
   useEffect(() => {
     const onReturnToTab = () => {
       if (document.visibilityState === "visible" && shareTriggeredRef.current) {
@@ -1031,39 +863,26 @@ export default function Home() {
     };
   }, []);
 
-  // LIVE V2 PIP CANVAS PREVIEW LOOP (Frame-deduplicated + lightweight 540x960 preview)
+  // LIVE V2 PIP CANVAS PREVIEW LOOP (Runs during live preview, download, and sharing)
   useEffect(() => {
     let animationFrameId;
-    let lastBaseTime = -1;
-    let lastUserTime = -1;
-    let drewLoadedImage = false;
-
     const renderLivePreview = () => {
       if (activeCard?.pipConfig && canvasRef.current && videoRef.current) {
         const video = videoRef.current;
         if (video.readyState >= 2) {
+          const ctx = canvasRef.current.getContext("2d");
           const activeMediaRef = attachedMedia && attachedMedia.type === "video" ? userVideoRef : userImageRef;
-          const userTime = attachedMedia?.type === "video" && userVideoRef.current ? userVideoRef.current.currentTime : 0;
-          const imgJustLoaded = attachedMedia?.type === "image" && Boolean(userImageRef.current?.complete) && !drewLoadedImage;
-
-          if (video.currentTime !== lastBaseTime || userTime !== lastUserTime || imgJustLoaded) {
-            lastBaseTime = video.currentTime;
-            lastUserTime = userTime;
-            if (imgJustLoaded) drewLoadedImage = true;
-
-            const ctx = canvasRef.current.getContext("2d");
-            const styleObj = t.styles.find((s) => s.key === selectedStyle);
-            drawCanvasFrame(
-              ctx,
-              canvasRef.current,
-              video,
-              activeCard,
-              selectedFont,
-              textColor,
-              styleObj,
-              activeMediaRef
-            );
-          }
+          const styleObj = t.styles.find((s) => s.key === selectedStyle);
+          drawCanvasFrame(
+            ctx,
+            canvasRef.current,
+            video,
+            activeCard,
+            selectedFont,
+            textColor,
+            styleObj,
+            activeMediaRef
+          );
         }
       }
       animationFrameId = requestAnimationFrame(renderLivePreview);
@@ -1178,6 +997,7 @@ export default function Home() {
     setCustomText(currentIdeas[randomIndex][lang]);
   };
 
+  // FIX 1: Use URL.createObjectURL(file) for uploaded MP4 videos instead of FileReader base64
   const handleMediaUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -1242,6 +1062,7 @@ export default function Home() {
 
     video.currentTime = 0;
 
+    // FIX 3: Ensure uploaded PiP video is loaded, reset to 0, and playing before recording starts
     if (userVideoRef.current && attachedMedia?.type === 'video') {
       const pipVid = userVideoRef.current;
       pipVid.muted = true;
@@ -1384,6 +1205,7 @@ export default function Home() {
         if (elapsed >= recDuration) {
           if (recorder.state !== "inactive") recorder.stop();
         } else {
+          // CALL THE UNIVERSAL ENGINE
           drawCanvasFrame(ctx, canvas, video, activeCard, selectedFont, textColor, activeStyleObj, activeMediaRef);
           requestAnimationFrame(loop);
         }
@@ -1415,6 +1237,7 @@ export default function Home() {
       }
     }
 
+    // FIX 3 (Gesture Unlock): Unlock uploaded PiP video playback inside user click gesture
     if (activeCard.isV2 && attachedMedia?.type === 'video' && userVideoRef.current) {
       userVideoRef.current.muted = true;
       try {
@@ -1543,9 +1366,11 @@ export default function Home() {
     ? FESTIVE_DATA["Happy Birthday"].relationshipPresets[selectedRelationship]
     : FESTIVE_DATA[selectedCategory].presets;
 
+  // Dynamic V2 PiP template list for any category supporting V2 PiP (Happy New Year, Merry Christmas, Happy Birthday)
   const currentV2Templates = FESTIVE_DATA[selectedCategory]?.v2PipTemplates || null;
   const hasV2Templates = Boolean(currentV2Templates && currentV2Templates.length > 0);
 
+  // REUSABLE UPLOAD BLOCK JSX
   const UploadMediaBtn = (
     <div className={`min-w-0 w-full bg-slate-950 border p-3 sm:p-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-between ${isV2Mode ? "border-fuchsia-500/50 shadow-[0_0_15px_rgba(217,70,239,0.2)]" : "border-slate-700 hover:border-slate-600 text-slate-300"}`}>
       <label className="min-w-0 flex items-center space-x-2 sm:space-x-3 cursor-pointer flex-1">
@@ -1589,6 +1414,7 @@ export default function Home() {
         }
       `}</style>
       
+      {/* FIX 2: IN-VIEWPORT HIDDEN MEDIA ELEMENTS FOR V2 PIP (Ensures Chrome/Edge actively decode uploaded MP4 frames) */}
       <div
         style={{
           position: "fixed",
@@ -1685,7 +1511,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* SHARE ACTION MODAL */}
+      {/* SHARE ACTION MODAL (z-[80] sits cleanly above sticky header; scrollable on mobile; auto-returns to top) */}
       {shareModalOpen && preparedShareData && (
         <div
           onClick={handleReturnToTop}
@@ -1873,7 +1699,7 @@ export default function Home() {
 
               {hasV2Templates && (
                 <>
-                    {/* V2 PIP MAGIC SECTOR INJECTION (Static frame thumbnails save mobile hardware decoders) */}
+                    {/* V2 PIP MAGIC SECTOR INJECTION */}
                     <div className="mb-5 bg-gradient-to-r from-fuchsia-950 to-indigo-950 p-3 sm:p-4 rounded-xl border border-fuchsia-500/30 min-w-0 w-full overflow-hidden">
                         <label className="text-xs sm:text-sm font-bold text-fuchsia-300 mb-3 flex items-center space-x-2 min-w-0">
                             <Sparkles className="h-4 w-4 shrink-0" />
@@ -1892,12 +1718,13 @@ export default function Home() {
                                     }`}
                                 >
                                     <video 
-                                    src={`${preset.url}#t=1.5`} 
+                                    src={preset.url} 
+                                    autoPlay 
                                     muted 
+                                    loop
                                     playsInline 
-                                    preload="metadata"
                                     crossOrigin="anonymous" 
-                                    className="w-full h-full object-cover pointer-events-none" 
+                                    className="w-full h-full object-cover" 
                                     />
                                 </button>
                                 ))}
@@ -1915,12 +1742,13 @@ export default function Home() {
                                         }`}
                                     >
                                         <video 
-                                        src={`${preset.url}#t=1.5`} 
+                                        src={preset.url} 
+                                        autoPlay 
                                         muted 
+                                        loop
                                         playsInline 
-                                        preload="metadata"
                                         crossOrigin="anonymous" 
-                                        className="w-full h-full object-cover pointer-events-none" 
+                                        className="w-full h-full object-cover" 
                                         />
                                     </button>
                                     ))}
@@ -1936,12 +1764,13 @@ export default function Home() {
                                         }`}
                                     >
                                         <video 
-                                        src={`${preset.url}#t=1.5`} 
+                                        src={preset.url} 
+                                        autoPlay 
                                         muted 
+                                        loop
                                         playsInline 
-                                        preload="metadata"
                                         crossOrigin="anonymous" 
-                                        className="w-full h-full object-cover pointer-events-none" 
+                                        className="w-full h-full object-cover" 
                                         />
                                     </button>
                                     ))}
@@ -1949,6 +1778,7 @@ export default function Home() {
                             </div>
                         )}
 
+                        {/* UPLOAD BUTTON (MOVED EXACTLY TO ARROW LOCATION) */}
                         <div className="min-w-0 w-full space-y-3 pt-2 border-t border-fuchsia-500/30">
                            {UploadMediaBtn}
                            {DisclaimerText}
@@ -2000,17 +1830,19 @@ export default function Home() {
                     }`}
                   >
                     <video 
-                      src={`${preset.url}#t=1.0`} 
+                      src={preset.url} 
+                      autoPlay 
                       muted 
+                      loop
                       playsInline 
-                      preload="metadata"
                       crossOrigin="anonymous" 
-                      className="w-full h-full object-cover pointer-events-none" 
+                      className="w-full h-full object-cover" 
                     />
                   </button>
                 ))}
               </div>
 
+              {/* UPLOAD BUTTON FALLBACK FOR V1-ONLY CATEGORIES */}
               {!hasV2Templates && (
                 <div className="mt-5 min-w-0 w-full space-y-3">
                   {UploadMediaBtn}
@@ -2057,6 +1889,7 @@ export default function Home() {
             <Layers className="h-5 w-5 text-amber-400" />
             <span>{t.stageBtn}</span>
             </button>
+
 
             {/* 3. MULTI-FIELD PERSONALIZATION INPUTS & TYPOGRAPHY STUDIO */}
             <div className="space-y-5 min-w-0">
@@ -2198,13 +2031,13 @@ export default function Home() {
                   : "aspect-video w-full border-slate-800"
               }`}>
                 
-                {/* Compact V2 Live PiP Status Pill */}
+                {/* V2 Live PiP Status Pill (Compact for mobile so it doesn't crowd controls) */}
                 {activeCard?.pipConfig && attachedMedia && !isGenerating && (
-                    <div className="absolute top-3 right-3 z-30 pointer-events-none max-w-[125px]">
-                         <div className="bg-fuchsia-600/80 px-2 py-1 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1 shadow-lg">
+                    <div className="absolute top-4 right-3 z-30 pointer-events-none">
+                         <div className="bg-fuchsia-600/80 px-2.5 py-1 rounded-full border border-fuchsia-300/60 backdrop-blur-sm flex items-center space-x-1 shadow-lg">
                              <Sparkles className="h-3 w-3 text-yellow-200 animate-pulse shrink-0" />
-                             <span className="text-[10px] font-bold text-white uppercase tracking-wider truncate">
-                               {isDownloading || isSharing ? `${downloadProgress}%` : "PiP"}
+                             <span className="text-[10px] font-bold text-white uppercase tracking-wider">
+                               {isDownloading || isSharing ? `Recording (${downloadProgress}%)` : "Live PiP"}
                              </span>
                          </div>
                     </div>
@@ -2218,6 +2051,7 @@ export default function Home() {
                 ) : activeCard ? (
                   <div className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
                     
+                    {/* The main video player & Live V2 PiP Canvas */}
                     <div className="relative w-full h-full flex items-center justify-center">
                         <video 
                             ref={videoRef}
@@ -2232,24 +2066,22 @@ export default function Home() {
                               setIsVideoPlaying(true);
                             }}
                             style={{ filter: (!activeCard.isV2 && activeStyleObj) ? activeStyleObj.cssFilter : "none" }}
-                            className={`w-full h-full object-cover ${
-                              activeCard?.pipConfig
-                                ? "opacity-[0.001]"
-                                : `transition-all duration-500 ${activeCard.style === "Motion5s" ? "ai-motion-video" : ""}`
+                            className={`w-full h-full object-cover transition-all duration-500 ${
+                            (!activeCard.isV2 && activeCard.style === "Motion5s") ? "ai-motion-video" : ""
                             }`} 
                         />
 
-                        {/* Lightweight 540x960 live preview canvas (export uses dedicated 1080x1920 HD canvas) */}
+                        {/* LIVE V2 PIP COMPOSITE CANVAS OVERLAY */}
                         {activeCard?.pipConfig && (
                           <canvas
                             ref={canvasRef}
-                            width={540}
-                            height={960}
+                            width={1080}
+                            height={1920}
                             className="absolute inset-0 w-full h-full object-cover z-10 pointer-events-none"
                           />
                         )}
 
-                        <div className="absolute top-3 left-3 flex items-center space-x-2 z-30 pointer-events-auto">
+                        <div className="absolute top-4 left-3 flex items-center space-x-2 z-30 pointer-events-auto">
                             <button
                             onClick={toggleVideoPlayback}
                             className="bg-black/70 hover:bg-black/90 text-white p-2.5 sm:p-3 rounded-full backdrop-blur transition border border-white/30"
@@ -2267,6 +2099,7 @@ export default function Home() {
                         </div>
                     </div>
 
+                    {/* HTML Text Overlay for V1 modes only (V2 mode renders text directly on the Live PiP Canvas) */}
                     {!activeCard?.pipConfig && (
                       <div className="absolute bottom-0 left-0 right-0 h-[18%] bg-gradient-to-t from-black/70 via-black/40 to-transparent flex flex-col justify-end pb-2.5 px-4 pointer-events-none z-20">
                       <div className="text-center space-y-0.5 max-w-[90%] mx-auto drop-shadow-md">
@@ -2314,7 +2147,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* DUAL ACTION BUTTONS */}
+            {/* DUAL ACTION BUTTONS (IMPRINTED FILE EXPORTS) */}
             {activeCard && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
                 <button
@@ -2355,12 +2188,13 @@ export default function Home() {
               </div>
             )}
 
-            {/* MINI TV TRAYS (Static frame thumbnails to preserve decoder budget) */}
+            {/* MINI TV TRAYS */}
             <div className="space-y-3 pt-2 min-w-0 w-full">
               <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300 break-words">{t.recentTitle}</h3>
               <div className="grid grid-cols-5 gap-1.5 sm:gap-3 min-w-0">
                 {[...Array(5)].map((_, index) => {
                   const card = history[index];
+                  // Using card.url always for preview since media is meant for PiP
                   return (
                     <div
                       key={index}
@@ -2376,12 +2210,14 @@ export default function Home() {
                       {card ? (
                         <div className="relative w-full h-full">
                             <video 
-                              src={`${card.url}#t=1.5`} 
+                              src={card.url} 
+                              autoPlay 
                               muted 
                               playsInline 
-                              preload="metadata"
+                              loop
                               crossOrigin="anonymous" 
-                              className="w-full h-full object-cover pointer-events-none" 
+                              onLoadedData={(e) => e.currentTarget.play()} 
+                              className="w-full h-full object-cover" 
                             />
                           <div className="absolute inset-0 bg-black/60 flex flex-col justify-end p-1.5">
                             <p className="text-[10px] font-bold text-amber-300 truncate text-center leading-tight">
